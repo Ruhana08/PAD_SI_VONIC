@@ -1,9 +1,8 @@
-@extends('layouts.user')
+@extends('layouts.focus')
 
 @section('title', 'Notifikasi - Vonic')
+@section('page_title', 'Notifikasi')
 
 @section('content')
-  <div class="mx-auto max-w-[1000px]">
-    <x-notifikasi-page :backUrl="route('home')" />
-  </div>
+  <x-notifikasi-page :backUrl="route('home')" />
 @endsection

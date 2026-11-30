@@ -7,89 +7,275 @@
   $field = 'h-10 w-full rounded-xl border border-grey-1 bg-white px-3.5 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none';
 @endphp
 
-<div class="space-y-6" x-data="{
-  modalMode: null, // null, 'choose', 'manual', 'import_upload', 'import_preview', 'edit', 'delete'
-  importFile: null,
-  importFileName: '',
-  manualData: {
-    name: '',
-    email: '',
-    phone: '',
-    role: 'dosen',
-    unit: 'Teknologi Rekayasa Perangkat Lunak',
-    photo_preview: ''
-  },
-  editData: {
-    id: '',
-    name: '',
-    email: '',
-    phone: '',
-    unit: '',
-    status: 'Aktif'
-  },
-  deleteData: {
-    id: '',
-    name: ''
-  },
-  openEditModal(account) {
-    this.editData = { ...account };
-    this.modalMode = 'edit';
-  },
-  openDeleteModal(account) {
-    this.deleteData = { id: account.id, name: account.name };
-    this.modalMode = 'delete';
-  },
-  previewRows: [],
-  get validCount() {
-    return this.previewRows.filter(r => r.valid).length;
-  },
-  get invalidCount() {
-    return this.previewRows.filter(r => !r.valid).length;
-  },
-  handleFileUpload(e) {
-    const f = e.target.files[0];
-    if (!f) return;
-    this.importFile = f;
-    this.importFileName = f.name;
-    const csvInput = document.getElementById('csvFileInput');
-    if (csvInput) {
-      const dt = new DataTransfer();
-      dt.items.add(f);
-      csvInput.files = dt.files;
+<script>
+function akunPage(existingEmails = [], existingPhones = []) {
+  return {
+    modalMode: null,
+    importFile: null,
+    importFileName: '',
+    manualError: '',
+    manualData: {
+      name: '',
+      email: '',
+      phone: '',
+      role: '',
+      unit: '',
+      photo_preview: ''
+    },
+    editData: {
+      id: '',
+      name: '',
+      email: '',
+      role: 'dosen',
+      phone: '',
+      unit: '',
+      status: 'Aktif'
+    },
+    deleteData: {
+      id: '',
+      name: ''
+    },
+    openEditModal(account) {
+      this.editData = {
+        ...account,
+        phone: account.phone === '—' ? '' : (account.phone || '')
+      };
+      this.modalMode = 'edit';
+    },
+    openDeleteModal(account) {
+      this.deleteData = { id: account.id, name: account.name };
+      this.modalMode = 'delete';
+    },
+    submitManualForm(formEl) {
+      this.manualError = '';
+      const name = (this.manualData.name || '').trim();
+      const email = (this.manualData.email || '').trim().toLowerCase();
+      const phone = (this.manualData.phone || '').replace(/[^0-9]/g, '');
+
+      if (!name || name.length > 150) {
+        this.manualError = 'Nama lengkap wajib diisi (maksimal 150 karakter).';
+        return;
+      }
+      if (!email || !email.endsWith('@mail.ugm.ac.id')) {
+        this.manualError = 'Email wajib menggunakan domain @mail.ugm.ac.id.';
+        return;
+      }
+      if (this.existingEmails.some(e => String(e).toLowerCase() === email)) {
+        this.manualError = 'Email ini sudah terdaftar di sistem.';
+        return;
+      }
+      if (!this.manualData.role) {
+        this.manualError = 'Pekerjaan (Dosen / Tenaga Kependidikan) wajib dipilih.';
+        return;
+      }
+      if (!this.manualData.unit) {
+        this.manualError = 'Unit kerja wajib dipilih.';
+        return;
+      }
+      if (phone) {
+        if (phone.length < 8 || phone.length > 13) {
+          this.manualError = 'Nomor telepon harus terdiri dari 8 hingga 13 digit angka.';
+          return;
+        }
+        if (this.existingPhones.some(p => String(p) === phone)) {
+          this.manualError = 'Nomor telepon ini sudah terdaftar di sistem.';
+          return;
+        }
+      }
+      formEl.submit();
+    },
+    dosenUnits: @js($dosenUnits ?? []),
+    tendikUnits: @js($tendikUnits ?? []),
+    get manualUnitOptions() {
+      return this.manualData.role === 'tendik' ? this.tendikUnits : this.dosenUnits;
+    },
+    get editUnitOptions() {
+      return this.editData.role === 'tendik' ? this.tendikUnits : this.dosenUnits;
+    },
+    setManualRole(r) {
+      this.manualData.role = r;
+      const allowed = r === 'tendik' ? this.tendikUnits : this.dosenUnits;
+      if (!allowed.includes(this.manualData.unit)) {
+        this.manualData.unit = '';
+      }
+    },
+    setEditRole(r) {
+      this.editData.role = r;
+      const allowed = r === 'tendik' ? this.tendikUnits : this.dosenUnits;
+      if (!allowed.includes(this.editData.unit)) {
+        this.editData.unit = '';
+      }
+    },
+    previewRows: [],
+    existingEmails: existingEmails,
+    existingPhones: existingPhones,
+    get validCount() {
+      return this.previewRows.filter(r => r.status === 'valid').length;
+    },
+    get invalidCount() {
+      return this.previewRows.filter(r => r.status !== 'valid').length;
+    },
+    handleFileUpload(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      this.importFile = f;
+      this.importFileName = f.name;
+      const csvInput = document.getElementById('csvFileInput');
+      if (csvInput) {
+        const dt = new DataTransfer();
+        dt.items.add(f);
+        csvInput.files = dt.files;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const rawText = (ev.target.result || '').replace(/^\uFEFF/, '');
+        const lines = rawText.split(/\r?\n/).filter(l => l.trim() !== '');
+        const sample = lines.slice(0, 5).join('\n');
+        const semiCount = (sample.match(/;/g) || []).length;
+        const commaCount = (sample.match(/,/g) || []).length;
+        const tabCount = (sample.match(/\t/g) || []).length;
+        let delimiter = ',';
+        if (semiCount > commaCount && semiCount >= tabCount) delimiter = ';';
+        else if (tabCount > commaCount && tabCount > semiCount) delimiter = '\t';
+
+        const dosenUnits = @js($dosenUnits ?? []);
+        const tendikUnits = @js($tendikUnits ?? []);
+        const dosenUnitsLower = dosenUnits.map(u => u.toLowerCase());
+        const tendikUnitsLower = tendikUnits.map(u => u.toLowerCase());
+
+        let colMap = null;
+        const seenEmails = new Set(this.existingEmails.map(em => String(em).toLowerCase().trim()));
+        const seenPhones = new Set(this.existingPhones.map(ph => String(ph).replace(/[^0-9]/g, '')));
+        const parsed = [];
+
+        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+          const line = lines[lineIdx];
+          const cols = line.split(delimiter).map(c => c.trim().replace(/^"|"$/g, ''));
+          const joinedLower = cols.join(' ').toLowerCase();
+
+          const looksLikeHeader = (joinedLower.includes('nama') || joinedLower.includes('name'))
+            && (joinedLower.includes('email') || joinedLower.includes('pekerjaan') || joinedLower.includes('unit'));
+
+          if (!colMap && looksLikeHeader) {
+            colMap = {};
+            cols.forEach((h, idx) => {
+              const hl = h.toLowerCase().trim();
+              if (!hl || hl === '-') return;
+              if (hl.includes('nama') || hl === 'name') colMap.nama = idx;
+              else if (hl.includes('email') || hl.includes('surel')) colMap.email = idx;
+              else if (hl.includes('pekerjaan') || hl.includes('kategori') || hl.includes('role') || hl.includes('jabatan')) colMap.pekerjaan = idx;
+              else if (hl.includes('unit') || hl.includes('prodi') || hl.includes('departemen')) colMap.unit = idx;
+              else if (hl.includes('telp') || hl.includes('hp') || hl.includes('phone') || hl.includes('wa')) colMap.phone = idx;
+            });
+            continue;
+          }
+
+          let emailIdx = colMap?.email ?? null;
+          if (emailIdx === null) {
+            emailIdx = cols.findIndex(c => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
+            if (emailIdx === -1) emailIdx = null;
+          }
+
+          const emailRaw = emailIdx !== null ? (cols[emailIdx] || '') : '';
+          const emailLower = emailRaw.toLowerCase().trim();
+          const isEmailValid = /^[^\s@]+@mail\.ugm\.ac\.id$/.test(emailLower);
+
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLower) && (cols.filter(Boolean).length <= 2 || joinedLower.includes('daftar') || joinedLower.includes('data '))) {
+            continue;
+          }
+
+          let name = '', katRaw = '', unit = '', phone = '';
+          if (colMap) {
+            name   = colMap.nama !== undefined ? (cols[colMap.nama] || '') : '';
+            katRaw = colMap.pekerjaan !== undefined ? (cols[colMap.pekerjaan] || '') : '';
+            unit   = colMap.unit !== undefined ? (cols[colMap.unit] || '') : '';
+            phone  = colMap.phone !== undefined ? (cols[colMap.phone] || '') : '';
+          } else if (emailIdx === 2) {
+            name   = cols[1] || '';
+            katRaw = cols[3] || '';
+            unit   = cols[4] || '';
+            phone  = cols[5] || '';
+          } else {
+            name   = cols[0] || '';
+            katRaw = cols[2] || '';
+            unit   = cols[3] || '';
+            phone  = cols[4] || '';
+          }
+
+          const phoneDigits = (phone || '').replace(/[^0-9]/g, '');
+          const katLower = katRaw.toLowerCase().trim();
+          const unitLower = unit.toLowerCase().trim();
+          const isTendikUnit = tendikUnitsLower.includes(unitLower);
+          const isDosenUnit = dosenUnitsLower.includes(unitLower);
+
+          let roleSlug = 'dosen';
+          if (katLower !== '') {
+            const isTendikKat = katLower.includes('tendik') || katLower.includes('kependidikan') || katLower.includes('tenaga didik');
+            roleSlug = isTendikKat ? 'tendik' : 'dosen';
+          } else if (isTendikUnit) {
+            roleSlug = 'tendik';
+          }
+
+          const pekerjaanLabel = roleSlug === 'tendik' ? 'Tenaga Kependidikan' : 'Dosen';
+          const resolvedUnit = unit || (roleSlug === 'tendik' ? 'Akademik' : 'Teknologi Rekayasa Perangkat Lunak');
+
+          let status = 'valid';
+          let reason = 'Siap diimpor';
+          if (!name || name.length > 150) {
+            status = 'invalid';
+            reason = !name ? 'Nama kosong' : 'Nama melebihi 150 karakter';
+          } else if (!isEmailValid) {
+            status = 'invalid';
+            reason = !emailRaw ? 'Email kosong' : 'Email wajib berakhiran @mail.ugm.ac.id';
+          } else if (roleSlug === 'tendik' && isDosenUnit) {
+            status = 'invalid';
+            reason = 'Unit kerja Prodi tidak sesuai untuk Tenaga Kependidikan';
+          } else if (roleSlug === 'dosen' && isTendikUnit) {
+            status = 'invalid';
+            reason = 'Unit kerja Tendik tidak sesuai untuk Dosen';
+          } else if (phoneDigits && (phoneDigits.length < 8 || phoneDigits.length > 13)) {
+            status = 'invalid';
+            reason = 'No. Telp harus 8–13 digit angka';
+          } else if (seenEmails.has(emailLower)) {
+            status = 'duplicate';
+            reason = 'Email sudah terdaftar / duplikat';
+          } else if (phoneDigits && seenPhones.has(phoneDigits)) {
+            status = 'duplicate';
+            reason = 'No. Telp sudah terdaftar / duplikat';
+          } else {
+            seenEmails.add(emailLower);
+            if (phoneDigits) seenPhones.add(phoneDigits);
+          }
+
+          parsed.push({
+            no: String(parsed.length + 1).padStart(2, '0'),
+            name: name || '—',
+            email: emailRaw ? emailRaw.toLowerCase() : '—',
+            pekerjaan: pekerjaanLabel,
+            unit: resolvedUnit,
+            phone: phoneDigits || '-',
+            valid: status === 'valid',
+            status,
+            reason
+          });
+        }
+
+        this.previewRows = parsed;
+        this.modalMode = 'import_preview';
+      };
+      reader.readAsText(f);
+    },
+    handleManualPhoto(e) {
+      const f = e.target.files[0];
+      if (f) {
+        this.manualData.photo_preview = URL.createObjectURL(f);
+      }
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const lines = (ev.target.result || '').split(/\r?\n/).filter(l => l.trim() !== '');
-      const dataLines = lines.slice(1); // skip header
-      this.previewRows = dataLines.map((line, i) => {
-        const cols = line.split(',').map(c => c.trim());
-        const nip   = cols[0] || '';
-        const name  = cols[1] || '';
-        const email = cols[2] || '';
-        const unit  = cols[3] || '-';
-        const phone = cols[4] || '-';
-        const valid = Boolean(nip && name && email && email.includes('@'));
-        return {
-          no: String(i + 1).padStart(2, '0'),
-          nip,
-          name,
-          email: email.toUpperCase(),
-          unit,
-          phone,
-          valid
-        };
-      });
-      this.modalMode = 'import_preview';
-    };
-    reader.readAsText(f);
-  },
-  handleManualPhoto(e) {
-    const f = e.target.files[0];
-    if (f) {
-      this.manualData.photo_preview = URL.createObjectURL(f);
-    }
-  }
-}">
+  };
+}
+</script>
+
+<div class="space-y-6" x-data="akunPage(@js($existingEmails ?? []), @js($existingPhones ?? []))">
 
   {{-- Header: Judul Halaman & Tombol Dropdown Tambah Akun Baru (Hover) --}}
   <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -145,6 +331,18 @@
     </div>
   </div>
 
+  {{-- Validation Error Banner --}}
+  @if ($errors->any())
+    <div class="rounded-xl border border-danger/30 bg-rose-50 px-4 py-3 text-xs text-danger">
+      <p class="font-bold mb-1">Periksa kembali data yang diinputkan:</p>
+      <ul class="list-disc list-inside space-y-0.5">
+        @foreach ($errors->all() as $err)
+          <li>{{ $err }}</li>
+        @endforeach
+      </ul>
+    </div>
+  @endif
+
   {{-- Filter & Form Pencarian --}}
   <form method="GET" action="{{ route('admin.akun.index') }}"
         class="flex flex-col lg:flex-row lg:items-center gap-3 w-full">
@@ -156,7 +354,7 @@
         <x-solar-magnifer-linear class="h-4 w-4" />
       </div>
       <input type="text" name="nama" value="{{ request('nama') }}"
-             placeholder="Cari nama civitas..."
+             placeholder="Cari nama, email, atau no. telp..."
              class="{{ $field }} pl-9 w-full">
     </div>
 
@@ -195,36 +393,34 @@
   {{-- Card Wrapper untuk Tab, Tabel, dan Pagination --}}
   <x-card class="p-6 shadow-sm">
 
-    {{-- Tab Segmented Button: Dosen / Tenaga Kependidikan --}}
-    <div class="flex items-center gap-3">
-      @foreach (['dosen' => 'Dosen', 'tendik' => 'Tenaga Kependidikan'] as $key => $label)
-        <a href="{{ route('admin.akun.index', ['tab' => $key]) }}"
-           class="h-10 px-7 text-xs font-semibold {{ $tab === $key ? 'btn-primary' : 'btn-secondary' }}">
+    {{-- Tab Segmented Button: Semua / Dosen / Tenaga Kependidikan --}}
+    <div class="flex flex-wrap items-center gap-3">
+      @foreach (['all' => 'Semua', 'dosen' => 'Dosen', 'tendik' => 'Tenaga Kependidikan'] as $key => $label)
+        <a href="{{ route('admin.akun.index', array_merge(request()->only(['nama', 'unit', 'status']), ['tab' => $key])) }}"
+           class="h-10 px-6 text-xs font-semibold inline-flex items-center justify-center {{ $tab === $key ? 'btn-primary' : 'btn-secondary' }}">
           {{ $label }}
         </a>
       @endforeach
     </div>
 
-    {{-- Tabel Akun Civitas DTEDI (Proporsional dengan Horizontal Scroll) --}}
+    {{-- Tabel Akun Civitas DTEDI (Tanpa ID, Kolom Unit Kerja Lebih Luas) --}}
     <div class="mt-6 overflow-x-auto">
-      <table class="w-full min-w-[1060px] border-separate border-spacing-y-2 text-xs">
+      <table class="w-full min-w-[980px] border-separate border-spacing-y-2 text-xs">
         <colgroup>
           <col class="w-[56px]">               {{-- NO --}}
-          <col class="min-w-[125px]">          {{-- ID --}}
           <col class="min-w-[200px]">          {{-- NAMA --}}
           <col class="min-w-[220px]">          {{-- EMAIL --}}
-          <col class="min-w-[160px]">          {{-- UNIT KERJA --}}
-          <col class="w-[140px]">              {{-- NO TELP --}}
+          <col class="min-w-[250px]">          {{-- UNIT KERJA --}}
+          <col class="w-[130px]">              {{-- NO TELP --}}
           <col class="w-[95px]">               {{-- STATUS --}}
           <col class="w-[100px]">              {{-- AKSI --}}
         </colgroup>
         <thead>
           <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-center">
             <th class="rounded-l-sm py-3 px-3 text-center">NO.</th>
-            <th class="py-3 px-3 text-center">ID</th>
             <th class="py-3 px-4 text-center">NAMA</th>
             <th class="py-3 px-4 text-center">EMAIL</th>
-            <th class="py-3 px-3 text-center">UNIT KERJA</th>
+            <th class="py-3 px-4 text-center">UNIT KERJA</th>
             <th class="py-3 px-3 text-center">NO. TELP</th>
             <th class="py-3 px-3 text-center">STATUS</th>
             <th class="rounded-r-sm py-3 px-3 text-center">AKSI</th>
@@ -238,11 +434,6 @@
                 <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black shadow-xs">
                   {{ str_pad($accounts->firstItem() + $loop->index, 2, '0', STR_PAD_LEFT) }}
                 </span>
-              </td>
-
-              {{-- ID --}}
-              <td class="border-b border-gray-100 py-3.5 px-3 text-left font-medium text-black whitespace-nowrap">
-                {{ $a['id'] }}
               </td>
 
               {{-- Nama --}}
@@ -282,17 +473,17 @@
               <td class="border-b border-gray-100 py-3.5 px-3 text-left">
                 <div class="flex items-center justify-start gap-2">
                   <x-action-button type="edit"
-                                   @click="openEditModal({{ json_encode($a) }})"
+                                   @click="openEditModal({{ \Illuminate\Support\Js::from($a) }})"
                                    label="Ubah Data Sivitas" />
                   <x-action-button type="delete"
-                                   @click="openDeleteModal({{ json_encode($a) }})"
+                                   @click="openDeleteModal({{ \Illuminate\Support\Js::from($a) }})"
                                    label="Hapus Akun" />
                 </div>
               </td>
             </tr>
           @empty
             <tr>
-              <td colspan="8" class="py-12 bg-white">
+              <td colspan="7" class="py-12 bg-white">
                 <x-empty-state 
                   icon="solar-user-cross-linear"
                   title="Belum Ada Data Akun Sivitas"
@@ -313,9 +504,10 @@
 
   {{-- ================= POP-UP MODAL MULTI-FLOW ================= --}}
 
-  {{-- 1. MODAL FORM INPUT MANUAL (Sesuai Gambar Figma Kedua) --}}
+  {{-- 1. MODAL FORM INPUT MANUAL --}}
   <x-modal show="modalMode === 'manual'" close="modalMode = null" maxWidth="820px">
-    <form action="{{ route('admin.akun.store') }}" method="POST" class="p-8">
+    <form action="{{ route('admin.akun.store') }}" method="POST" enctype="multipart/form-data"
+          @submit.prevent="submitManualForm($el)" class="p-8">
       @csrf
       {{-- Header & Tombol Aksi --}}
       <div class="flex items-center justify-between border-b border-grey-1 pb-4">
@@ -335,6 +527,9 @@
         </div>
       </div>
 
+      {{-- Error Validasi Client-side --}}
+      <div x-show="manualError" x-cloak class="mt-4 rounded-xl border border-danger/30 bg-rose-50 px-4 py-2.5 text-xs font-medium text-danger" x-text="manualError"></div>
+
       {{-- Bagian Upload Foto Profil --}}
       <div class="mt-6 flex items-center gap-5">
         <div class="h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-grey-1 bg-gray-50 flex items-center justify-center">
@@ -350,33 +545,22 @@
           <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary-1 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-4 transition-all shadow-xs">
             <x-solar-upload-linear class="h-4 w-4" />
             <span>Upload Gambar</span>
-            <input type="file" accept="image/*" class="hidden" @change="handleManualPhoto($event)">
+            <input type="file" name="foto" accept="image/*" class="hidden" @change="handleManualPhoto($event)">
           </label>
           <p class="mt-2 text-xs text-grey-2">Format JPG atau PNG, maksimal 2 MB. Gunakan foto resmi/formal.</p>
         </div>
       </div>
 
-      {{-- Input Fields Sesuai Gambar Figma --}}
+      {{-- Input Fields --}}
       <div class="mt-6 space-y-3.5">
-        {{-- NIP / ID --}}
-        <div class="flex items-center rounded-xl border border-grey-1 bg-white px-3.5 focus-within:border-primary-1">
-          <span class="flex items-center gap-2 text-xs font-semibold text-black w-28 shrink-0 border-r border-gray-100 pr-2">
-            <x-solar-card-linear class="h-4 w-4 text-primary-1" />
-            <span>NIP / ID</span>
-          </span>
-          <input type="text" name="id" x-model="manualData.id" required
-                 placeholder="Nomor identitas (contoh: 198501012010121001)"
-                 class="h-10 w-full pl-3 text-xs text-black placeholder:text-grey-2 focus:outline-none">
-        </div>
-
         {{-- Nama --}}
         <div class="flex items-center rounded-xl border border-grey-1 bg-white px-3.5 focus-within:border-primary-1">
           <span class="flex items-center gap-2 text-xs font-semibold text-black w-28 shrink-0 border-r border-gray-100 pr-2">
             <x-solar-user-linear class="h-4 w-4 text-primary-1" />
             <span>Nama</span>
           </span>
-          <input type="text" name="name" x-model="manualData.name" required
-                 placeholder="Masukkan nama lengkap dan gelar (contoh: Dr. Budi Santoso, M.T.)"
+          <input type="text" name="name" x-model="manualData.name" maxlength="150" required
+                 placeholder="Masukkan nama lengkap dan gelar (maks. 150 karakter)"
                  class="h-10 w-full pl-3 text-xs text-black placeholder:text-grey-2 focus:outline-none">
         </div>
 
@@ -386,33 +570,23 @@
             <x-solar-letter-linear class="h-4 w-4 text-primary-1" />
             <span>Email</span>
           </span>
-          <input type="email" name="email" x-model="manualData.email" required
+          <input type="email" name="email" x-model="manualData.email" maxlength="150" required
                  placeholder="contoh@mail.ugm.ac.id"
                  class="h-10 w-full pl-3 text-xs text-black placeholder:text-grey-2 focus:outline-none">
         </div>
 
-        {{-- No. Telp --}}
-        <div class="flex items-center rounded-xl border border-grey-1 bg-white px-3.5 focus-within:border-primary-1">
-          <span class="flex items-center gap-2 text-xs font-semibold text-black w-28 shrink-0 border-r border-gray-100 pr-2">
-            <x-solar-phone-linear class="h-4 w-4 text-primary-1" />
-            <span>No. Telp</span>
-          </span>
-          <input type="text" name="phone" x-model="manualData.phone"
-                 placeholder="+62 812 3456 7890"
-                 class="h-10 w-full pl-3 text-xs text-black placeholder:text-grey-2 focus:outline-none">
-        </div>
-
-        {{-- Pekerjaan / Role --}}
+        {{-- Pekerjaan (Dosen / Tenaga Kependidikan) --}}
         <div x-data="{ openRole: false }" @click.outside="openRole = false" class="relative">
           <div class="flex items-center rounded-xl border border-grey-1 bg-white px-3.5 focus-within:border-primary-1">
             <span class="flex items-center gap-2 text-xs font-semibold text-black w-28 shrink-0 border-r border-gray-100 pr-2">
               <x-solar-case-linear class="h-4 w-4 text-primary-1" />
-              <span>Kategori</span>
+              <span>Pekerjaan</span>
             </span>
             <input type="hidden" name="role" :value="manualData.role">
             <button type="button" @click="openRole = !openRole"
-                    class="flex h-10 w-full items-center justify-between pl-3 text-xs font-medium text-black cursor-pointer focus:outline-none">
-              <span x-text="manualData.role === 'tendik' ? 'Tenaga Kependidikan' : 'Dosen'"></span>
+                    class="flex h-10 w-full items-center justify-between pl-3 text-xs cursor-pointer focus:outline-none">
+              <span :class="manualData.role ? 'text-black font-medium' : 'text-grey-2 font-normal'"
+                    x-text="manualData.role === 'tendik' ? 'Tenaga Kependidikan' : (manualData.role === 'dosen' ? 'Dosen' : 'Pilih pekerjaan')"></span>
               <x-solar-alt-arrow-down-linear class="h-3.5 w-3.5 text-grey-2 transition-transform duration-200"
                                              ::class="openRole ? 'rotate-180 text-primary-1' : ''" />
             </button>
@@ -422,12 +596,12 @@
                x-transition:enter-start="opacity-0 -translate-y-1"
                x-transition:enter-end="opacity-100 translate-y-0"
                class="absolute left-0 right-0 top-full z-50 mt-1.5 rounded-xl border border-grey-1 bg-white p-1.5 shadow-xl">
-            <button type="button" @click="manualData.role = 'dosen'; openRole = false"
+            <button type="button" @click="setManualRole('dosen'); openRole = false"
                     :class="manualData.role === 'dosen' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
                     class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
               Dosen
             </button>
-            <button type="button" @click="manualData.role = 'tendik'; openRole = false"
+            <button type="button" @click="setManualRole('tendik'); openRole = false"
                     :class="manualData.role === 'tendik' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
                     class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
               Tenaga Kependidikan
@@ -440,12 +614,14 @@
           <div class="flex items-center rounded-xl border border-grey-1 bg-white px-3.5 focus-within:border-primary-1">
             <span class="flex items-center gap-2 text-xs font-semibold text-black w-28 shrink-0 border-r border-gray-100 pr-2">
               <x-solar-buildings-linear class="h-4 w-4 text-primary-1" />
-              <span>Unit kerja</span>
+              <span>Unit Kerja</span>
             </span>
             <input type="hidden" name="unit" :value="manualData.unit">
             <button type="button" @click="openUnit = !openUnit"
-                    class="flex h-10 w-full items-center justify-between pl-3 text-xs font-medium text-black cursor-pointer focus:outline-none">
-              <span class="truncate" x-text="manualData.unit || '{{ $units[0] ?? '' }}'"></span>
+                    class="flex h-10 w-full items-center justify-between pl-3 text-xs cursor-pointer focus:outline-none">
+              <span class="truncate"
+                    :class="manualData.unit ? 'text-black font-medium' : 'text-grey-2 font-normal'"
+                    x-text="manualData.unit || 'Pilih unit kerja'"></span>
               <x-solar-alt-arrow-down-linear class="h-3.5 w-3.5 shrink-0 text-grey-2 transition-transform duration-200"
                                              ::class="openUnit ? 'rotate-180 text-primary-1' : ''" />
             </button>
@@ -455,14 +631,34 @@
                x-transition:enter-start="opacity-0 translate-y-1"
                x-transition:enter-end="opacity-100 translate-y-0"
                class="absolute left-0 right-0 bottom-full z-50 mb-1.5 max-h-48 overflow-y-auto rounded-xl border border-grey-1 bg-white p-1.5 shadow-xl">
-            @foreach ($units as $u)
-              <button type="button" @click="manualData.unit = '{{ $u }}'; openUnit = false"
-                      :class="manualData.unit === '{{ $u }}' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
-                      class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
-                {{ $u }}
-              </button>
-            @endforeach
+            <template x-if="!manualData.role">
+              <div class="px-3 py-2 text-xs text-grey-2">Pilih pekerjaan terlebih dahulu.</div>
+            </template>
+            <template x-if="manualData.role">
+              <div>
+                <template x-for="u in manualUnitOptions" :key="u">
+                  <button type="button" @click="manualData.unit = u; openUnit = false"
+                          :class="manualData.unit === u ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
+                          class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer"
+                          x-text="u">
+                  </button>
+                </template>
+              </div>
+            </template>
           </div>
+        </div>
+
+        {{-- No. Telp --}}
+        <div class="flex items-center rounded-xl border border-grey-1 bg-white px-3.5 focus-within:border-primary-1">
+          <span class="flex items-center gap-2 text-xs font-semibold text-black w-28 shrink-0 border-r border-gray-100 pr-2">
+            <x-solar-phone-linear class="h-4 w-4 text-primary-1" />
+            <span>No. Telp</span>
+          </span>
+          <input type="tel" inputmode="numeric" name="phone" x-model="manualData.phone"
+                 maxlength="13"
+                 @input="manualData.phone = manualData.phone.replace(/[^0-9]/g, '').slice(0, 13)"
+                 placeholder="081234567890 (maks. 13 angka)"
+                 class="h-10 w-full pl-3 text-xs text-black placeholder:text-grey-2 focus:outline-none">
         </div>
       </div>
     </form>
@@ -501,78 +697,79 @@
   <x-modal show="modalMode === 'import_preview'" close="modalMode = null" maxWidth="820px">
     <div class="p-8 max-h-[85vh] flex flex-col">
       {{-- Header Modal Preview & Tombol Simpan --}}
-      <div class="flex items-center justify-between border-b border-grey-1 pb-4">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-grey-1 pb-4">
         <div>
           <h2 class="text-xl font-bold text-primary-1">Preview Data Impor</h2>
           <p class="mt-0.5 text-xs text-grey-deep">Periksa kembali data dari file <strong x-text="importFileName || 'civitas_dtedi.csv'"></strong> sebelum disimpan ke sistem.</p>
         </div>
         
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 shrink-0">
           <button type="button" @click="modalMode = 'import_upload'"
-                  class="rounded-xl border border-grey-1 px-4 py-2 text-sm font-semibold text-grey-deep hover:bg-gray-50 cursor-pointer">
+                  class="btn-secondary h-10 px-4 text-xs font-semibold whitespace-nowrap">
             Ganti File
           </button>
           <button type="button" @click="document.getElementById('csvImportForm').submit()"
-                  class="rounded-xl bg-primary-1 px-6 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-4 transition-all cursor-pointer">
+                  :disabled="validCount === 0"
+                  class="btn-primary h-10 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-40">
             Simpan
           </button>
         </div>
       </div>
 
-      {{-- Notifikasi Info Status Validasi --}}
-      <div class="mt-4 flex flex-wrap items-center gap-3">
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">
-          <x-solar-check-circle-bold class="h-4 w-4" />
-          <span x-text="validCount + ' Data berhasil teridentifikasi'"></span>
-        </span>
-        <span x-show="invalidCount > 0" class="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-3 py-1 text-xs font-semibold text-danger">
-          <x-solar-danger-circle-bold class="h-4 w-4" />
-          <span x-text="invalidCount + ' Data duplikat / terdapat kesalahan format'"></span>
-        </span>
+      {{-- Notifikasi Info Status Validasi (Sesuai Komponen Design System) --}}
+      <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <x-alert type="success">
+          <span x-text="validCount + ' baris valid siap diimpor'"></span>
+        </x-alert>
+        <div x-show="invalidCount > 0" x-cloak>
+          <x-alert type="error">
+            <span x-text="invalidCount + ' baris bermasalah (lihat keterangan per baris)'"></span>
+          </x-alert>
+        </div>
       </div>
 
       {{-- Tabel Preview (Header Biru Gelap) --}}
       <div class="mt-4 overflow-y-auto overflow-x-auto flex-1 border border-grey-1 rounded-xl max-h-[360px]">
-        <table class="w-full min-w-[750px] border-separate border-spacing-0 text-xs">
+        <table class="w-full min-w-[900px] border-separate border-spacing-0 text-xs">
           <thead class="sticky top-0 z-10">
             <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-left">
-              <th class="py-3 px-3 text-left w-14">NO.</th>
+              <th class="py-3 px-3 text-left w-12">NO.</th>
               <th class="py-3 px-4 text-left">NAMA</th>
               <th class="py-3 px-4 text-left">EMAIL</th>
-              <th class="py-3 px-3 text-left w-28">UNIT KERJA</th>
-              <th class="py-3 px-3 text-left w-36">NO. TELP</th>
-              <th class="py-3 px-3 text-left w-24">STATUS</th>
+              <th class="py-3 px-3 text-left w-36">PEKERJAAN</th>
+              <th class="py-3 px-3 text-left w-44">UNIT KERJA</th>
+              <th class="py-3 px-3 text-left w-32">NO. TELP</th>
+              <th class="py-3 px-3 text-left">STATUS & KETERANGAN</th>
             </tr>
           </thead>
           <tbody>
             <template x-for="(row, idx) in previewRows" :key="idx">
               <tr class="border-b border-gray-100 transition-colors"
                   :class="row.valid ? 'hover:bg-primary-3/20' : 'bg-red-50/70 hover:bg-red-100/60'">
-                {{-- No. --}}
                 <td class="py-3 px-3 text-left">
                   <span class="inline-flex h-6 w-6 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black"
                         x-text="row.no"></span>
                 </td>
-                {{-- Nama --}}
-                <td class="py-3 px-4 font-semibold text-black text-left" x-text="row.name"></td>
-                {{-- Email --}}
-                <td class="py-3 px-4 text-black text-xs text-left uppercase" x-text="row.email"></td>
-                {{-- Unit --}}
-                <td class="py-3 px-3 text-left font-medium text-black" x-text="row.unit"></td>
-                {{-- No. Telp --}}
-                <td class="py-3 px-3 text-left font-medium text-black" x-text="row.phone"></td>
-                {{-- Status Validasi Row --}}
+                <td class="py-3 px-4 font-semibold text-black text-left max-w-[180px] truncate" x-text="row.name"></td>
+                <td class="py-3 px-4 text-black text-xs text-left max-w-[200px] truncate" x-text="row.email"></td>
+                <td class="py-3 px-3 text-left font-medium text-black whitespace-nowrap" x-text="row.pekerjaan"></td>
+                <td class="py-3 px-3 text-left font-medium text-black max-w-[180px] truncate" x-text="row.unit"></td>
+                <td class="py-3 px-3 text-left font-medium text-black whitespace-nowrap" x-text="row.phone"></td>
                 <td class="py-3 px-3 text-left">
-                  <template x-if="row.valid">
-                    <span class="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
-                      Valid
-                    </span>
-                  </template>
-                  <template x-if="!row.valid">
-                    <span class="inline-flex items-center rounded-full bg-danger-soft px-2 py-0.5 text-xs font-bold text-danger" title="Email sudah terdaftar">
-                      Duplikat
-                    </span>
-                  </template>
+                  <div class="flex flex-col gap-1">
+                    <template x-if="row.status === 'valid'">
+                      <span class="inline-flex w-fit items-center rounded-[6px] bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
+                        Valid
+                      </span>
+                    </template>
+                    <template x-if="row.status !== 'valid'">
+                      <span class="inline-flex w-fit items-center rounded-[6px] bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger"
+                            x-text="row.status === 'duplicate' ? 'Duplikat' : 'Tidak Valid'"></span>
+                    </template>
+                    <span class="text-[11px] leading-snug"
+                          :class="row.valid ? 'text-grey-deep' : 'text-danger font-medium'"
+                          x-text="row.reason"></span>
+                  </div>
                 </td>
               </tr>
             </template>
@@ -597,26 +794,51 @@
           </div>
           <div>
             <h3 class="text-base font-bold text-black">Ubah Data Sivitas</h3>
-            <p class="text-xs text-grey-2" x-text="'ID: ' + editData.id"></p>
+            <p class="text-xs text-grey-2">Perbarui data akun sivitas DTEDI</p>
           </div>
         </div>
       </div>
 
-      <form action="{{ route('admin.akun.store') }}" method="POST" class="mt-4 space-y-3.5">
+      <form :action="'{{ url('admin/akun') }}/' + editData.id" method="POST" class="mt-4 space-y-3.5">
         @csrf
-        <input type="hidden" name="_method" value="POST">
-        <input type="hidden" name="id" :value="editData.id">
+        @method('PUT')
+        <input type="hidden" name="tab" value="{{ $tab }}">
 
         {{-- Nama Lengkap --}}
         <div>
           <label class="block text-xs font-semibold text-black mb-1">Nama Lengkap & Gelar</label>
-          <input type="text" name="name" x-model="editData.name" class="{{ $field }}" required>
+          <input type="text" name="name" x-model="editData.name" maxlength="150" class="{{ $field }}" required>
         </div>
 
         {{-- Email --}}
         <div>
-          <label class="block text-xs font-semibold text-black mb-1">Email Institusi UGM</label>
-          <input type="email" name="email" x-model="editData.email" class="{{ $field }}" required>
+          <label class="block text-xs font-semibold text-black mb-1">Email Institusi UGM (@mail.ugm.ac.id)</label>
+          <input type="email" name="email" x-model="editData.email" maxlength="150" class="{{ $field }}" required>
+        </div>
+
+        {{-- Pekerjaan --}}
+        <div x-data="{ openEditRole: false }" @click.outside="openEditRole = false" class="relative">
+          <label class="block text-xs font-semibold text-black mb-1">Pekerjaan</label>
+          <input type="hidden" name="role" :value="editData.role">
+          <button type="button" @click="openEditRole = !openEditRole"
+                  class="{{ $field }} flex items-center justify-between text-left cursor-pointer">
+            <span x-text="editData.role === 'tendik' ? 'Tenaga Kependidikan' : 'Dosen'"></span>
+            <x-solar-alt-arrow-down-linear class="h-3.5 w-3.5 shrink-0 text-grey-2 transition-transform duration-200"
+                                           ::class="openEditRole ? 'rotate-180 text-primary-1' : ''" />
+          </button>
+          <div x-show="openEditRole" x-cloak
+               class="absolute left-0 right-0 top-full z-50 mt-1 rounded-xl border border-grey-1 bg-white p-1.5 shadow-xl">
+            <button type="button" @click="setEditRole('dosen'); openEditRole = false"
+                    :class="editData.role === 'dosen' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
+                    class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
+              Dosen
+            </button>
+            <button type="button" @click="setEditRole('tendik'); openEditRole = false"
+                    :class="editData.role === 'tendik' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
+                    class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
+              Tenaga Kependidikan
+            </button>
+          </div>
         </div>
 
         {{-- Unit Kerja & No Telp (Grid 2 Kolom) --}}
@@ -632,18 +854,22 @@
             </button>
             <div x-show="openEditUnit" x-cloak
                  class="absolute left-0 right-0 top-full z-50 mt-1 max-h-44 overflow-y-auto rounded-xl border border-grey-1 bg-white p-1.5 shadow-xl">
-              @foreach ($units as $u)
-                <button type="button" @click="editData.unit = '{{ $u }}'; openEditUnit = false"
-                        :class="editData.unit === '{{ $u }}' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
-                        class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
-                  {{ $u }}
+              <template x-for="u in editUnitOptions" :key="u">
+                <button type="button" @click="editData.unit = u; openEditUnit = false"
+                        :class="editData.unit === u ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
+                        class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer"
+                        x-text="u">
                 </button>
-              @endforeach
+              </template>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-black mb-1">No. WhatsApp</label>
-            <input type="text" name="phone" x-model="editData.phone" class="{{ $field }}" required>
+            <label class="block text-xs font-semibold text-black mb-1">No. Telp (Maks. 13 Angka)</label>
+            <input type="tel" inputmode="numeric" name="phone" x-model="editData.phone"
+                   maxlength="13"
+                   @input="editData.phone = editData.phone.replace(/[^0-9]/g, '').slice(0, 13)"
+                   placeholder="081234567890"
+                   class="{{ $field }}">
           </div>
         </div>
 

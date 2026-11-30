@@ -17,6 +17,7 @@ class Partisipasi extends Model
         'id_periode',
         'id_paket',
         'id_kaos',
+        'pilihan_kelompok',
         'waktu_submit',
     ];
 

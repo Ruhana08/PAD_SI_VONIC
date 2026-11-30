@@ -22,6 +22,7 @@
       action: 'draft',
       dirty: false,
       leaving: false,
+      submitting: false,
       modal: null,
       customSizeInput: '',
       allSizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'],
@@ -37,7 +38,7 @@
       ],
 
       wisataCategories: [
-        { value: '__custom__', label: '+ Tambahkan kategori lainnya (ketik manual)' },
+        { value: '__custom__', label: '+ Tambahkan kategori lainnya' },
         { value: 'Wisata Pantai & Bahari', label: 'Wisata Pantai & Bahari' },
         { value: 'Wisata Pegunungan & Dataran Tinggi', label: 'Wisata Pegunungan & Dataran Tinggi' },
         { value: 'Wisata Air Terjun (Curug)', label: 'Wisata Air Terjun (Curug)' },
@@ -67,16 +68,15 @@
         }
       },
 
-      // Katalog Riwayat Destinasi (Dinamis dari DB paket_wisata)
-      wisataLibrary: @json($wisataLibrary ?? []),
+      fileError: '',
 
-      // Kondisi Awal Bersih & Netral (Default Kosong)
-      form: {
+      // Kondisi Awal Bersih & Netral (atau terisi dari Draft jika sedang edit draft)
+      form: @if(!empty($draftData)) @js($draftData) @else {
         identity: {
           title: '',
           description: '',
-          start: { time: '08:00', date: '' },
-          end:   { time: '18:00', date: '' },
+          start: { time: '00:00', date: '' },
+          end:   { time: '00:00', date: '' },
         },
         peserta: {
           question: '',
@@ -95,7 +95,9 @@
               label: '',
               isCustom: false,
               openDropdown: false,
+              openProvinsiDropdown: false,
               lokasi: '',
+              provinsi: '',
               jarak: '',
               lama: '',
               biaya: '',
@@ -117,15 +119,11 @@
         kaos: {
           question: '',
           description: '',
-          chart_mode: 'manual',
+          chart_mode: 'image',
           chart_image_preview: '',
           allow_custom_user_size: false,
           sizes: [],
-          chart: {
-            XS: { chest: '', length: '' }, S: { chest: '', length: '' }, M: { chest: '', length: '' },
-            L: { chest: '', length: '' }, XL: { chest: '', length: '' }, XXL: { chest: '', length: '' },
-            '3XL': { chest: '', length: '' },
-          },
+          chart: {},
           options: [
             {
               uid: 3,
@@ -138,7 +136,7 @@
             }
           ],
         },
-      },
+      } @endif,
 
       init() {
         window.__pollFormScope = this.form;
@@ -152,8 +150,9 @@
         return JSON.stringify(this.form, (k, v) => (k === 'preview' || k === 'tagInput' || k === 'benefitInput' || k === 'chart_image_preview') ? undefined : v);
       },
 
-      // Dinamis Opsi Peserta
+      // Dinamis Opsi Peserta (maks 5 opsi)
       addPeserta() {
+        if (this.form.peserta.options.length >= 5) return;
         this.form.peserta.options.push({ uid: ++this.uid, label: '' });
       },
       removePeserta(i) {
@@ -164,57 +163,17 @@
         }
       },
 
-      // Wisata Dinamis & Riwayat
-      showWisataMemory: false,
-      selectedLibraryIds: [],
-
-      toggleLibraryItem(libItem) {
-        const idx = this.selectedLibraryIds.indexOf(libItem.id);
-        if (idx > -1) {
-          this.selectedLibraryIds.splice(idx, 1);
-          const optIdx = this.form.wisata.options.findIndex(o => o.memoryId === libItem.id);
-          if (optIdx > -1 && this.form.wisata.options.length > 1) {
-            this.form.wisata.options.splice(optIdx, 1);
-          } else if (optIdx > -1) {
-            this.clearWisataOption(this.form.wisata.options[optIdx]);
-          }
-        } else {
-          this.selectedLibraryIds.push(libItem.id);
-          let targetOpt = this.form.wisata.options.find(o => !o.name && !o.memoryId);
-          if (!targetOpt) {
-            this.addWisata();
-            targetOpt = this.form.wisata.options[this.form.wisata.options.length - 1];
-          }
-          this.applyFromLibrary(targetOpt, libItem);
-          targetOpt.memoryId = libItem.id;
-        }
-      },
-
-      clearWisataOption(opt) {
-        opt.name = '';
-        opt.label = '';
-        opt.lokasi = '';
-        opt.jarak = '';
-        opt.lama = '';
-        opt.biaya = '';
-        opt.rating = '';
-        opt.dikunjungi = 0;
-        opt.benefits = [];
-        opt.description = '';
-        opt.tags = [];
-        opt.memoryId = null;
-        opt.photos = [{ preview: '' }, { preview: '' }, { preview: '' }];
-      },
-
+      // Wisata Dinamis
       addWisata() {
         this.form.wisata.options.push({
           uid: ++this.uid,
-          memoryId: null,
           name: '',
           label: '',
           isCustom: false,
           openDropdown: false,
+          openProvinsiDropdown: false,
           lokasi: '',
+          provinsi: '',
           jarak: '',
           lama: '',
           biaya: '',
@@ -233,30 +192,15 @@
         });
       },
       removeWisata(i) {
-        const opt = this.form.wisata.options[i];
-        if (opt.memoryId) {
-          const lIdx = this.selectedLibraryIds.indexOf(opt.memoryId);
-          if (lIdx > -1) this.selectedLibraryIds.splice(lIdx, 1);
-        }
         if (this.form.wisata.options.length > 1) {
           this.form.wisata.options.splice(i, 1);
         } else {
-          this.clearWisataOption(this.form.wisata.options[0]);
+          const opt = this.form.wisata.options[0];
+          opt.name = ''; opt.label = ''; opt.lokasi = ''; opt.provinsi = '';
+          opt.jarak = ''; opt.lama = ''; opt.biaya = ''; opt.benefits = [];
+          opt.description = ''; opt.tags = [];
+          opt.photos = [{ preview: '' }, { preview: '' }, { preview: '' }];
         }
-      },
-      applyFromLibrary(opt, libItem) {
-        if (!libItem) return;
-        opt.name        = libItem.name;
-        opt.label       = libItem.label;
-        opt.lokasi      = libItem.lokasi;
-        opt.jarak       = libItem.jarak;
-        opt.lama        = libItem.lama;
-        opt.biaya       = libItem.biaya;
-        opt.rating      = libItem.rating;
-        opt.dikunjungi  = libItem.dikunjungi;
-        opt.benefits    = [...libItem.benefits];
-        opt.description = libItem.description;
-        opt.tags        = [...libItem.tags];
       },
       addTag(o) {
         const t = o.tagInput ? o.tagInput.trim().replace(/^#/, '') : '';
@@ -264,23 +208,46 @@
         o.tagInput = '';
       },
       addBenefit(o) {
-        const b = o.benefitInput ? o.benefitInput.trim() : '';
-        if (b && !o.benefits.includes(b)) o.benefits.push(b);
+        const b = o.benefitInput ? o.benefitInput.trim().slice(0, 50) : '';
+        if (b && o.benefits.length < 10 && !o.benefits.includes(b)) o.benefits.push(b);
         o.benefitInput = '';
       },
       removeBenefit(o, idx) {
         o.benefits.splice(idx, 1);
       },
 
-      // Foto Wisata (Maks 3 per destinasi)
-      pickWisataPhoto(o, pIdx, e) {
+      validateImageFile(e, contextLabel = 'Gambar') {
         const f = e.target.files[0];
+        if (!f) return null;
+        this.fileError = '';
+        const maxBytes = 2 * 1024 * 1024;
+        if (f.size > maxBytes) {
+          const mb = (f.size / (1024 * 1024)).toFixed(2);
+          this.fileError = contextLabel + ': Ukuran file "' + f.name + '" (' + mb + ' MB) melebihi batas maksimal 2 MB.';
+          e.target.value = '';
+          return null;
+        }
+        if (!/^image\/(jpeg|jpg|png|webp)$/i.test(f.type) || !/\.(jpe?g|png|webp)$/i.test(f.name)) {
+          this.fileError = contextLabel + ': Format file "' + f.name + '" tidak valid. Wajib menggunakan JPG, JPEG, PNG, atau WEBP.';
+          e.target.value = '';
+          return null;
+        }
+        return f;
+      },
+
+      // Foto Wisata (Maks 3 per destinasi, maks 2MB)
+      pickWisataPhoto(o, pIdx, e) {
+        const idx = this.form.wisata.options.indexOf(o) + 1;
+        const f = this.validateImageFile(e, 'Foto Tempat Wisata (Opsi ' + idx + ', Slot ' + (pIdx + 1) + ')');
         if (f) {
           o.photos[pIdx].preview = URL.createObjectURL(f);
+        } else {
+          o.photos[pIdx].preview = '';
         }
       },
       removeWisataPhoto(o, pIdx) {
         o.photos[pIdx].preview = '';
+        if (Array.isArray(o.existing_photos)) o.existing_photos[pIdx] = '';
       },
 
       // Kaos Dinamis & Foto (Maks 3 per desain)
@@ -318,55 +285,136 @@
         }
       },
       pickKaosPhoto(o, pIdx, e) {
-        const f = e.target.files[0];
+        const idx = this.form.kaos.options.indexOf(o) + 1;
+        const f = this.validateImageFile(e, 'Foto Desain Kaos (Opsi ' + idx + ', Slot ' + (pIdx + 1) + ')');
         if (f) {
           o.photos[pIdx].preview = URL.createObjectURL(f);
+        } else {
+          o.photos[pIdx].preview = '';
         }
       },
       removeKaosPhoto(o, pIdx) {
         o.photos[pIdx].preview = '';
+        if (Array.isArray(o.existing_photos)) o.existing_photos[pIdx] = '';
       },
       pickChartImage(e) {
-        const f = e.target.files[0];
-        this.form.kaos.chart_image_preview = f ? URL.createObjectURL(f) : '';
+        const f = this.validateImageFile(e, 'Gambar Size Chart');
+        if (f) {
+          this.form.kaos.chart_image_preview = URL.createObjectURL(f);
+        } else {
+          this.form.kaos.chart_image_preview = '';
+        }
+      },
+      removeChartImage() {
+        this.form.kaos.chart_image_preview = '';
+        this.form.kaos.chart_image = '';
       },
 
-      // Validasi Form
+      // Validasi Form (Semua field wajib kecuali deskripsi yang opsional)
       validate(mode) {
         const f = this.form, e = [];
+        if (this.fileError) {
+          e.push({ step: 2, msg: this.fileError });
+        }
         if (!f.identity.title.trim()) e.push({ step: 1, msg: 'Judul kegiatan voting wajib diisi.' });
+        else if (f.identity.title.trim().length > 100) e.push({ step: 1, msg: 'Judul kegiatan maksimal 100 karakter.' });
+        if ((f.identity.description || '').length > 300) e.push({ step: 1, msg: 'Deskripsi kegiatan maksimal 300 karakter.' });
+
+        if (f.identity.start.date && f.identity.end.date) {
+          const startStr = f.identity.start.date + 'T' + (f.identity.start.time || '00:00') + ':00+07:00';
+          const endStr   = f.identity.end.date + 'T' + (f.identity.end.time || '00:00') + ':00+07:00';
+          const startDt  = new Date(startStr);
+          const endDt    = new Date(endStr);
+          if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) {
+            e.push({ step: 1, msg: 'Format tanggal atau waktu mulai/selesai tidak valid.' });
+          } else if (endDt.getTime() <= startDt.getTime()) {
+            e.push({ step: 1, msg: 'Waktu selesai polling harus lebih lambat dari waktu mulai polling.' });
+          }
+        }
+
         if (mode === 'draft') return e;
 
+        // Validasi strict waktu mulai & selesai saat Post Polling (harus > waktu saat ini)
         if (!f.identity.start.date || !f.identity.end.date) {
           e.push({ step: 1, msg: 'Tanggal mulai dan tanggal selesai voting wajib ditentukan.' });
-        } else if (f.identity.end.date < f.identity.start.date) {
-          e.push({ step: 1, msg: 'Tanggal selesai tidak boleh mendahului tanggal mulai.' });
+        } else {
+          const startTime = f.identity.start.time || '00:00';
+          const endTime   = f.identity.end.time || '00:00';
+          const startDt   = new Date(f.identity.start.date + 'T' + startTime + ':00+07:00');
+          const endDt     = new Date(f.identity.end.date + 'T' + endTime + ':00+07:00');
+          const nowMs     = Date.now();
+          if (!isNaN(startDt.getTime()) && startDt.getTime() <= nowMs) {
+            e.push({ step: 1, msg: 'Waktu mulai polling (' + f.identity.start.date + ' ' + startTime + ' WIB) sudah terlewat atau sama dengan waktu saat ini.' });
+          }
+          if (!isNaN(endDt.getTime()) && endDt.getTime() <= nowMs) {
+            e.push({ step: 1, msg: 'Waktu selesai polling (' + f.identity.end.date + ' ' + endTime + ' WIB) sudah terlewat atau sama dengan waktu saat ini.' });
+          }
         }
-        
-        // Validasi Peserta
-        if (!f.peserta.question.trim()) e.push({ step: 2, msg: 'Pertanyaan untuk kategori Rombongan Peserta wajib diisi.' });
-        if (f.peserta.options.filter(o => o.label.trim()).length < 1) {
-          e.push({ step: 2, msg: 'Tentukan minimal 1 opsi untuk kategori Rombongan Peserta.' });
+
+        // Validasi Kategori 1: Peserta
+        if (!f.peserta.question.trim()) e.push({ step: 2, msg: 'Pertanyaan pada Kategori 1 (Rombongan Peserta) wajib diisi.' });
+        if (!f.peserta.options.length || f.peserta.options.every(o => !o.label.trim())) {
+          e.push({ step: 2, msg: 'Tentukan minimal 1 opsi pada Kategori 1 (Rombongan Peserta).' });
+        } else {
+          f.peserta.options.forEach((o, idx) => {
+            if (!o.label || !o.label.trim()) {
+              e.push({ step: 2, msg: 'Lengkapi nama pilihan pada Kategori 1 (Rombongan Peserta) Opsi ' + (idx + 1) + ' atau hapus baris yang kosong.' });
+            }
+          });
         }
-        
-        // Validasi Wisata
-        if (!f.wisata.question.trim()) e.push({ step: 2, msg: 'Pertanyaan untuk kategori Tempat Wisata wajib diisi.' });
-        if (f.wisata.options.filter(o => o.name.trim()).length < 1) {
-          e.push({ step: 2, msg: 'Tentukan minimal 1 opsi destinasi wisata.' });
+
+        // Validasi Kategori 2: Tempat Wisata (semua field wajib kecuali deskripsi)
+        if (!f.wisata.question.trim()) e.push({ step: 2, msg: 'Pertanyaan pada Kategori 2 (Tempat Wisata) wajib diisi.' });
+        if (!f.wisata.options.length) {
+          e.push({ step: 2, msg: 'Tentukan minimal 1 opsi pada Kategori 2 (Tempat Wisata).' });
+        } else {
+          f.wisata.options.forEach((o, idx) => {
+            const no = idx + 1;
+            if (!o.name || !o.name.trim()) e.push({ step: 2, msg: 'Lengkapi Nama Destinasi pada Tempat Wisata Opsi ' + no + '.' });
+            if (!o.label || !o.label.trim()) e.push({ step: 2, msg: 'Pilih Kategori Wisata pada Tempat Wisata Opsi ' + no + '.' });
+            if (!o.lokasi || !o.lokasi.trim()) e.push({ step: 2, msg: 'Lengkapi Alamat pada Tempat Wisata Opsi ' + no + '.' });
+            if (!o.provinsi || !o.provinsi.trim()) e.push({ step: 2, msg: 'Pilih Provinsi pada Tempat Wisata Opsi ' + no + '.' });
+            if (o.jarak === '' || o.jarak === null || o.jarak === undefined || Number(o.jarak) < 0) {
+              e.push({ step: 2, msg: 'Lengkapi Jarak (Km) pada Tempat Wisata Opsi ' + no + '.' });
+            }
+            if (!o.lama || !o.lama.trim()) e.push({ step: 2, msg: 'Lengkapi Durasi Perjalanan pada Tempat Wisata Opsi ' + no + '.' });
+            if (o.biaya === '' || o.biaya === null || o.biaya === undefined || Number(o.biaya) < 0) {
+              e.push({ step: 2, msg: 'Lengkapi Cashback (Rp) pada Tempat Wisata Opsi ' + no + '.' });
+            }
+            if (!Array.isArray(o.benefits) || o.benefits.length < 1) {
+              e.push({ step: 2, msg: 'Tambahkan minimal 1 Fasilitas pada Tempat Wisata Opsi ' + no + '.' });
+            }
+            const photoCount = Array.isArray(o.photos) ? o.photos.filter(p => p.preview).length : 0;
+            if (photoCount < 1) {
+              e.push({ step: 2, msg: 'Unggah minimal 1 foto (maks. 3) pada Tempat Wisata Opsi ' + no + '.' });
+            }
+          });
         }
-        
-        // Validasi Kaos
-        if (!f.kaos.question.trim()) e.push({ step: 2, msg: 'Pertanyaan untuk kategori Desain Kaos wajib diisi.' });
-        if (f.kaos.chart_mode === 'manual' && f.kaos.sizes.length === 0) {
-          e.push({ step: 2, msg: 'Pilih minimal satu ukuran kaos untuk tabel size chart.' });
+
+        // Validasi Kategori 3: Desain Kaos (size chart gambar + min 1 ukuran + nama & foto tiap desain)
+        if (!f.kaos.question.trim()) e.push({ step: 2, msg: 'Pertanyaan pada Kategori 3 (Desain Kaos) wajib diisi.' });
+        if (!f.kaos.chart_image_preview) {
+          e.push({ step: 2, msg: 'Gambar Panduan Ukuran (Size Chart) pada Kategori 3 (Desain Kaos) wajib diunggah.' });
         }
-        if (f.kaos.options.filter(o => o.name.trim()).length < 1) {
-          e.push({ step: 2, msg: 'Tentukan minimal 1 pilihan desain kaos.' });
+        if (!Array.isArray(f.kaos.sizes) || f.kaos.sizes.length < 1) {
+          e.push({ step: 2, msg: 'Pilih minimal 1 ukuran kaos yang disediakan pada Kategori 3 (Desain Kaos).' });
+        }
+        if (!f.kaos.options.length) {
+          e.push({ step: 2, msg: 'Tentukan minimal 1 pilihan pada Kategori 3 (Desain Kaos).' });
+        } else {
+          f.kaos.options.forEach((o, idx) => {
+            const no = idx + 1;
+            if (!o.name || !o.name.trim()) e.push({ step: 2, msg: 'Lengkapi Nama Desain pada Desain Kaos Opsi ' + no + '.' });
+            const photoCount = Array.isArray(o.photos) ? o.photos.filter(p => p.preview).length : 0;
+            if (photoCount < 1) {
+              e.push({ step: 2, msg: 'Unggah minimal 1 foto (maks. 3) pada Desain Kaos Opsi ' + no + '.' });
+            }
+          });
         }
         return e;
       },
 
-      submit(mode) {
+      async submit(mode) {
         this.modal = null;
         this.errors = this.validate(mode);
         if (this.errors.length) {
@@ -374,9 +422,44 @@
           window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
+        if (this.submitting) return;
+        this.submitting = true;
         this.action = mode;
-        this.leaving = true;
-        this.$nextTick(() => this.$refs.form.submit());
+        if (this.$refs.actionInput) this.$refs.actionInput.value = mode;
+        if (this.$refs.payloadInput) this.$refs.payloadInput.value = this.payload();
+
+        try {
+          const formEl = this.$refs.form || this.$root;
+          const fd = new FormData(formEl);
+          const postUrl = formEl.getAttribute('action') || '{{ route('admin.polling.store') }}';
+          const res = await fetch(postUrl, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin',
+            body: fd
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) {
+            this.leaving = true;
+            window.location.href = json.redirect || (mode === 'publish' ? '/admin/polling/aktif' : '/admin/polling/arsip');
+            return;
+          }
+          const msgs = [];
+          if (json.errors && typeof json.errors === 'object') {
+            Object.values(json.errors).flat().forEach(m => msgs.push({ step: this.step, msg: m }));
+          } else if (json.message) {
+            msgs.push({ step: this.step, msg: json.message });
+          } else {
+            msgs.push({ step: this.step, msg: 'Gagal menyimpan polling. Periksa kembali isian Anda.' });
+          }
+          this.errors = msgs;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (err) {
+          this.errors = [{ step: this.step, msg: 'Terjadi kesalahan jaringan saat mengirim data.' }];
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } finally {
+          this.submitting = false;
+        }
       },
 
       askCancel() {
@@ -391,8 +474,8 @@
           identity: {
             title: '',
             description: '',
-            start: { time: '08:00', date: '' },
-            end:   { time: '18:00', date: '' },
+            start: { time: '00:00', date: '' },
+            end:   { time: '00:00', date: '' },
           },
           peserta: {
             question: '',
@@ -434,15 +517,11 @@
           kaos: {
             question: '',
             description: '',
-            chart_mode: 'manual',
+            chart_mode: 'image',
             chart_image_preview: '',
             allow_custom_user_size: false,
             sizes: [],
-            chart: {
-              XS: { chest: '', length: '' }, S: { chest: '', length: '' }, M: { chest: '', length: '' },
-              L: { chest: '', length: '' }, XL: { chest: '', length: '' }, XXL: { chest: '', length: '' },
-              '3XL': { chest: '', length: '' },
-            },
+            chart: {},
             options: [
               {
                 uid: ++this.uid,
@@ -456,7 +535,6 @@
             ],
           },
         };
-        this.selectedLibraryIds = [];
         this.step = 1;
         this.dirty = false;
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -492,8 +570,11 @@
       data-cancel-url="{{ route('admin.polling.arsip') }}"
       x-data="pollForm" x-ref="form" x-on:submit.prevent>
   @csrf
-  <input type="hidden" name="payload" x-bind:value="payload()">
-  <input type="hidden" name="action" x-bind:value="action">
+  <input type="hidden" name="payload" x-ref="payloadInput" x-bind:value="payload()">
+  <input type="hidden" name="action" x-ref="actionInput" x-bind:value="action">
+  @if(!empty($draftId))
+    <input type="hidden" name="draft_id" value="{{ $draftId }}">
+  @endif
 
   {{-- Layout Grid: Sisi Kiri Form Utama, Sisi Kanan Action Sidebar Sticky --}}
   <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_280px]">
@@ -507,7 +588,6 @@
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 class="text-2xl font-bold tracking-tight text-black">Form Pembuatan Polling</h1>
-          <p class="mt-0.5 text-xs text-grey-2">Susun identitas voting, jadwal pelaksanaan, dan kategori pilihan suara.</p>
         </div>
 
         {{-- Segmented Controller Step 1 & Step 2 --}}
@@ -527,7 +607,7 @@
                   class="flex h-9 items-center gap-2 rounded-lg px-4 text-xs transition-all cursor-pointer">
             <span class="flex h-5 w-5 items-center justify-center rounded-full text-xs"
                   :class="step === 2 ? 'bg-white/20 text-white' : 'bg-gray-200 text-grey-deep'">2</span>
-            <span>Kategori & Opsi</span>
+            <span>Kategori</span>
           </button>
         </div>
       </div>
@@ -547,6 +627,19 @@
           <template x-for="e in errors"><li x-text="e.msg"></li></template>
         </ul>
       </div>
+      <div x-show="fileError" x-cloak class="rounded-xl border border-danger/30 bg-red-50 p-4 text-xs font-semibold text-danger shadow-xs flex items-center justify-between gap-2">
+        <span x-text="fileError"></span>
+        <button type="button" @click="fileError = ''" class="text-danger hover:opacity-70 cursor-pointer">&times;</button>
+      </div>
+
+      {{-- Floating Toast Error Gambar agar langsung terlihat saat berada di Step 2 --}}
+      <div x-show="fileError" x-cloak
+           x-transition
+           class="fixed top-6 right-6 z-50 max-w-md rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-xs font-semibold text-danger shadow-toast flex items-start gap-2.5">
+        <x-solar-danger-triangle-bold class="h-4 w-4 shrink-0 mt-0.5" />
+        <span x-text="fileError" class="flex-1 leading-relaxed"></span>
+        <button type="button" @click="fileError = ''" class="text-danger hover:opacity-70 cursor-pointer text-base leading-none">&times;</button>
+      </div>
 
       {{-- ============================================================
            TAHAP 1: IDENTITAS & WAKTU POLLING
@@ -561,17 +654,22 @@
           <div class="mt-6 space-y-5">
             {{-- Judul Kegiatan --}}
             <div>
-              <label class="{{ $label }}">Judul Kegiatan Polling</label>
-              <input type="text" x-model="form.identity.title" class="{{ $input }}"
-                     placeholder="Tuliskan judul kegiatan (contoh: Piknik & Gathering Tahunan DTEDI SV UGM)">
-              <p class="mt-1 text-xs text-grey-2">*Judul ini akan menjadi nama utama pada kartu voting dan pengumuman.</p>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Judul Kegiatan Polling</label>
+                <span class="text-[11px] text-grey-2" x-text="(form.identity.title || '').length + '/100'"></span>
+              </div>
+              <input type="text" x-model="form.identity.title" maxlength="100" class="{{ $input }}"
+                     placeholder="Tuliskan judul kegiatan (maks. 100 karakter)...">
             </div>
 
             {{-- Deskripsi Panduan --}}
             <div>
-              <label class="{{ $label }}">Deskripsi & Petunjuk Pemilih <span class="text-grey-2 font-normal">(opsional)</span></label>
-              <textarea x-model="form.identity.description" rows="3" class="{{ $input }} resize-none"
-                        placeholder="Tuliskan latar belakang kegiatan, ketentuan pemilihan, atau catatan penting..."></textarea>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Deskripsi dan Info Tambahan <span class="text-grey-2 font-normal">(opsional)</span></label>
+                <span class="text-[11px] text-grey-2" x-text="(form.identity.description || '').length + '/300'"></span>
+              </div>
+              <textarea x-model="form.identity.description" maxlength="300" rows="3" class="{{ $input }} resize-none"
+                        placeholder="Tuliskan latar belakang kegiatan, ketentuan pemilihan, atau catatan penting (maks. 300 karakter)..."></textarea>
             </div>
 
             {{-- Durasi Pelaksanaan --}}
@@ -587,11 +685,11 @@
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <span class="block text-xs text-grey-deep mb-1">Tanggal Mulai</span>
-                      <input type="date" x-model="form.identity.start.date" class="{{ $input }}">
+                      <x-datepicker x-model="form.identity.start.date" placeholder="Pilih tanggal mulai" />
                     </div>
                     <div>
                       <span class="block text-xs text-grey-deep mb-1">Jam (WIB)</span>
-                      <input type="time" x-model="form.identity.start.time" class="{{ $input }}">
+                      <x-timepicker x-model="form.identity.start.time" placeholder="00:00" />
                     </div>
                   </div>
                 </div>
@@ -600,16 +698,16 @@
                 <div class="rounded-xl border border-grey-1 bg-gray-50/60 p-4">
                   <div class="flex items-center gap-2 text-xs font-bold text-danger mb-3">
                     <x-solar-clock-circle-linear class="h-4 w-4" />
-                    <span>Batas Akhir / Penutupan</span>
+                    <span>Waktu Selesai Voting</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <span class="block text-xs text-grey-deep mb-1">Tanggal Selesai</span>
-                      <input type="date" x-model="form.identity.end.date" class="{{ $input }}">
+                      <x-datepicker x-model="form.identity.end.date" placeholder="Pilih tanggal selesai" />
                     </div>
                     <div>
                       <span class="block text-xs text-grey-deep mb-1">Jam (WIB)</span>
-                      <input type="time" x-model="form.identity.end.time" class="{{ $input }}">
+                      <x-timepicker x-model="form.identity.end.time" placeholder="00:00" />
                     </div>
                   </div>
                 </div>
@@ -622,7 +720,7 @@
           <div class="mt-8 flex justify-end border-t border-grey-1 pt-4">
             <button type="button" @click="step = 2" class="btn-primary h-10 px-6 text-xs font-semibold">
               <x-solar-arrow-right-linear class="h-4 w-4" />
-              <span>Lanjut ke Kategori & Opsi</span>
+              <span>Lanjut ke Kategori</span>
             </button>
           </div>
         </x-card>
@@ -644,28 +742,37 @@
           {{-- Pertanyaan & Deskripsi --}}
           <div class="mt-5 space-y-4">
             <div>
-              <label class="{{ $label }}">Pertanyaan Kategori</label>
-              <input type="text" x-model="form.peserta.question" class="{{ $input }}"
-                     placeholder="Tuliskan pertanyaan (contoh: Bagaimana preferensi pembagian rombongan keberangkatan?)">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Pertanyaan</label>
+                <span class="text-[11px] text-grey-2" x-text="(form.peserta.question || '').length + '/150'"></span>
+              </div>
+              <input type="text" x-model="form.peserta.question" maxlength="150" class="{{ $input }}"
+                     placeholder="Tuliskan pertanyaan (maks. 150 karakter)...">
             </div>
 
             <div>
-              <label class="{{ $label }}">Deskripsi & Info Tambahan <span class="text-grey-2 font-normal">(opsional)</span></label>
-              <textarea x-model="form.peserta.description" rows="3" class="{{ $input }} resize-none"
-                        placeholder="Tambahkan petunjuk khusus atau penjelasan detail jika ada..."></textarea>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Deskripsi dan Info Tambahan <span class="text-grey-2 font-normal">(opsional)</span></label>
+                <span class="text-[11px] text-grey-2" x-text="(form.peserta.description || '').length + '/250'"></span>
+              </div>
+              <textarea x-model="form.peserta.description" maxlength="250" rows="3" class="{{ $input }} resize-none"
+                        placeholder="Tambahkan petunjuk khusus atau penjelasan detail jika ada (maks. 250 karakter)..."></textarea>
             </div>
           </div>
 
           {{-- Daftar Opsi Jawaban --}}
           <div class="mt-6 border-t border-grey-1 pt-5">
-            <label class="{{ $label }}">Pilihan Opsi Jawaban</label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="{{ $label }} mb-0">Pilihan Opsi Jawaban</label>
+              <span class="text-[11px] text-grey-2" x-text="form.peserta.options.length + '/5 opsi (maks. 80 karakter/opsi)'"></span>
+            </div>
             <div class="space-y-3">
               <template x-for="(o, i) in form.peserta.options" :key="o.uid">
                 <div class="flex items-center gap-2.5">
                   <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary-1 bg-primary-3/20 text-xs font-bold text-primary-1"
                         x-text="i + 1"></span>
-                  <input type="text" x-model="o.label" class="{{ $input }} h-10"
-                         :placeholder="'Tuliskan opsi jawaban ke-' + (i + 1) + ' (contoh: Dosen & Tendik dipisah)'">
+                  <input type="text" x-model="o.label" maxlength="80" class="{{ $input }} h-10"
+                         :placeholder="'Tuliskan opsi jawaban ke-' + (i + 1) + ' (maks. 80 karakter)'">
                   
                   {{-- Tombol Hapus Konsisten Icon Silang X --}}
                   <template x-if="o.label.trim() !== '' || form.peserta.options.length > 1">
@@ -682,9 +789,10 @@
             {{-- Tombol Tambah Opsi CUKUP DI BAWAH --}}
             <div class="mt-3">
               <button type="button" @click="addPeserta()"
-                      class="btn-secondary h-9 px-4 text-xs font-semibold">
+                      :disabled="form.peserta.options.length >= 5"
+                      class="btn-secondary h-9 px-4 text-xs font-semibold disabled:opacity-40">
                 <x-solar-add-circle-linear class="h-4 w-4 text-primary-1" />
-                <span>+ Tambah Opsi Peserta</span>
+                <span x-text="form.peserta.options.length >= 5 ? 'Maksimal 5 Opsi Tercapai' : '+ Tambah Opsi Peserta'"></span>
               </button>
             </div>
           </div>
@@ -692,85 +800,30 @@
 
         {{-- 2. KATEGORI TEMPAT WISATA --}}
         <x-card variant="panel" class="p-6">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-grey-1 pb-3">
-            <div>
-              <span class="text-xs font-bold text-primary-1 uppercase tracking-wider">Kategori 2</span>
-              <h2 class="text-base font-bold text-black mt-0.5">Destinasi Tempat Wisata</h2>
-              <p class="text-xs text-grey-2 mt-0.5">Pilihan tujuan wisata dan rincian fasilitas kegiatan.</p>
-            </div>
-
-            {{-- Drawer Trigger: Pilih dari Riwayat Destinasi --}}
-            <div>
-              <button type="button"
-                      @click="showWisataMemory = !showWisataMemory"
-                      class="btn-secondary h-9 px-3.5 text-xs font-semibold">
-                <x-solar-history-linear class="h-4 w-4 text-primary-1" />
-                <span x-text="showWisataMemory ? 'Tutup Pilihan Riwayat' : 'Pilih dari Riwayat Destinasi'"></span>
-                <x-solar-alt-arrow-down-linear class="h-3.5 w-3.5 transition-transform duration-200"
-                                               ::class="showWisataMemory ? 'rotate-180' : ''" />
-              </button>
-            </div>
-          </div>
-
-          {{-- DRAWER RIWAYAT DESTINASI --}}
-          <div x-show="showWisataMemory" x-cloak
-               x-transition:enter="transition ease-out duration-250"
-               x-transition:enter-start="opacity-0 -translate-y-2"
-               x-transition:enter-end="opacity-100 translate-y-0"
-               class="mt-4 rounded-2xl border border-primary-1 bg-primary-3/15 p-5">
-            <div class="flex items-center justify-between border-b border-primary-1/20 pb-2.5">
-              <div>
-                <h4 class="text-xs font-bold text-primary-1">Katalog Riwayat Destinasi Sebelumnya</h4>
-                <p class="text-xs text-grey-deep">Centang destinasi untuk menyalin rinciannya langsung ke form opsi pilihan.</p>
-              </div>
-              <span class="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-primary-1 border border-primary-1 shadow-xs"
-                    x-text="selectedLibraryIds.length + ' Dipilih'"></span>
-            </div>
-
-            <div class="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <template x-for="item in wisataLibrary" :key="item.id">
-                <div @click="toggleLibraryItem(item)"
-                     class="flex flex-col justify-between rounded-xl border bg-white p-3.5 shadow-xs transition-all cursor-pointer select-none"
-                     :class="selectedLibraryIds.includes(item.id)
-                       ? 'border-primary-1 ring-2 ring-primary-1 bg-primary-3/20'
-                       : 'border-grey-1 hover:border-primary-1'">
-                  
-                  <div>
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="rounded-md bg-primary-3/60 px-2 py-0.5 text-xs font-bold text-primary-1 truncate" x-text="item.label"></span>
-                      <div class="flex h-4 w-4 shrink-0 items-center justify-center rounded-md border"
-                           :class="selectedLibraryIds.includes(item.id) ? 'border-primary-1 bg-primary-1 text-white' : 'border-grey-1 bg-white'">
-                        <template x-if="selectedLibraryIds.includes(item.id)">
-                          <x-solar-check-read-linear class="h-3 w-3" />
-                        </template>
-                      </div>
-                    </div>
-
-                    <h5 class="mt-2 text-xs font-bold text-black" x-text="item.name"></h5>
-                    <p class="text-xs text-grey-2 mt-0.5 truncate" x-text="item.lokasi"></p>
-                  </div>
-
-                  <div class="mt-3 border-t border-gray-100 pt-2 flex items-center justify-between text-xs">
-                    <span class="font-bold text-amber-500" x-text="' ' + item.rating"></span>
-                    <span class="font-bold text-primary-1" x-text="'Rp ' + Number(item.biaya).toLocaleString('id-ID')"></span>
-                  </div>
-                </div>
-              </template>
-            </div>
+          <div class="border-b border-grey-1 pb-3">
+            <span class="text-xs font-bold text-primary-1 uppercase tracking-wider">Kategori 2</span>
+            <h2 class="text-base font-bold text-black mt-0.5">Destinasi Tempat Wisata</h2>
+            <p class="text-xs text-grey-2 mt-0.5">Pilihan tujuan wisata dan rincian fasilitas kegiatan.</p>
           </div>
 
           {{-- Pertanyaan & Deskripsi --}}
           <div class="mt-5 space-y-4">
             <div>
-              <label class="{{ $label }}">Pertanyaan Kategori</label>
-              <input type="text" x-model="form.wisata.question" class="{{ $input }}"
-                     placeholder="Tuliskan pertanyaan (contoh: Pilih destinasi wisata kegiatan yang paling Anda minati:)">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Pertanyaan</label>
+                <span class="text-[11px] text-grey-2" x-text="(form.wisata.question || '').length + '/150'"></span>
+              </div>
+              <input type="text" x-model="form.wisata.question" maxlength="150" class="{{ $input }}"
+                     placeholder="Tuliskan pertanyaan (maks. 150 karakter)...">
             </div>
 
             <div>
-              <label class="{{ $label }}">Deskripsi & Panduan Pemilihan Wisata <span class="text-grey-2 font-normal">(opsional)</span></label>
-              <textarea x-model="form.wisata.description" rows="3" class="{{ $input }} resize-none"
-                        placeholder="Informasi tambahan mengenai destinasi, fasilitas, atau ketentuan perjalanan..."></textarea>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Deskripsi dan Info Tambahan <span class="text-grey-2 font-normal">(opsional)</span></label>
+                <span class="text-[11px] text-grey-2" x-text="(form.wisata.description || '').length + '/250'"></span>
+              </div>
+              <textarea x-model="form.wisata.description" maxlength="250" rows="3" class="{{ $input }} resize-none"
+                        placeholder="Informasi tambahan mengenai destinasi, fasilitas, atau ketentuan perjalanan (maks. 250 karakter)..."></textarea>
             </div>
           </div>
 
@@ -801,8 +854,8 @@
                 <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label class="{{ $label }}">Nama Destinasi Wisata</label>
-                    <input type="text" x-model="o.name" class="{{ $input }}"
-                           placeholder="Nama tempat (contoh: Pantai Kartini / Karimunjawa)">
+                    <input type="text" x-model="o.name" maxlength="100" class="{{ $input }}"
+                           placeholder="Nama tempat (maks. 100 karakter)">
                   </div>
 
                   <div>
@@ -831,8 +884,8 @@
                       </div>
 
                       <div x-show="o.isCustom" x-cloak class="relative flex items-center">
-                        <input type="text" x-model="o.label" class="{{ $input }} pr-16"
-                               placeholder="Ketik kategori manual...">
+                        <input type="text" x-model="o.label" maxlength="60" class="{{ $input }} pr-16"
+                               placeholder="Ketik kategori manual (maks. 60 karakter)...">
                         <button type="button" @click="o.isCustom = false; o.label = ''; o.openDropdown = true"
                                 class="absolute right-2 text-xs font-bold text-primary-1 hover:underline cursor-pointer">
                           Pilih
@@ -846,8 +899,8 @@
                 <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label class="{{ $label }}">Alamat</label>
-                    <input type="text" x-model="o.lokasi" class="{{ $input }}"
-                           placeholder="Lokasi (contoh: Jepara, Jawa Tengah)">
+                    <input type="text" x-model="o.lokasi" maxlength="200" class="{{ $input }}"
+                           placeholder="Alamat Tempat Wisata (maks. 200 karakter)">
                   </div>
                   <div>
                     <label class="{{ $label }}">Provinsi</label>
@@ -878,24 +931,24 @@
                 {{--Info Jarak, Durasi & Cashback--}}
                 <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
-                    <label class="{{ $label }}">Jarak dari Kampus (Km)</label>
-                    <input type="number" min="0" x-model="o.jarak" class="{{ $input }}" placeholder="Contoh: 120">
+                    <label class="{{ $label }}">Jarak(Km)</label>
+                    <input type="number" min="0" max="9999" x-model="o.jarak" class="{{ $input }}" placeholder="Contoh: 120 (maks. 9999)">
                   </div>
                   <div>
-                    <label class="{{ $label }}">Estimasi Durasi Perjalanan</label>
-                    <input type="text" x-model="o.lama" class="{{ $input }}" placeholder="Contoh: 2 Hari / 1 Hari">
+                    <label class="{{ $label }}">Durasi Perjalanan</label>
+                    <input type="text" x-model="o.lama" maxlength="50" class="{{ $input }}" placeholder="Contoh: 2 Hari (maks. 50 karakter)">
                   </div>
                   <div>
-                    <label class="{{ $label }}">Estimasi Cashback Peserta (Rp)</label>
-                    <input type="number" min="0" x-model="o.biaya" class="{{ $input }}" placeholder="Contoh: 500000">
+                    <label class="{{ $label }}">Cashback (Rp)</label>
+                    <input type="number" min="0" max="100000000" x-model="o.biaya" class="{{ $input }}" placeholder="Contoh: 500000">
                   </div>
                 </div>
 
-                {{-- Benefit / Fasilitas Paket --}}
+                {{-- Fasilitas Paket --}}
                 <div class="mt-3">
                   <div class="flex items-center justify-between mb-1.5">
-                    <label class="{{ $label }} mb-0">Fasilitas & Benefit Peserta</label>
-                    <span class="text-xs text-grey-deep">Bebas diisi (misal: Makan Siang, Kolam Renang, Bawa +2 Orang)</span>
+                    <label class="{{ $label }} mb-0">Fasilitas yang diberikan kepada Peserta</label>
+                    <span class="text-xs text-grey-deep" x-text="(o.benefits?.length || 0) + '/10 fasilitas (maks. 50 karakter/item)'"></span>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-grey-1 bg-white p-2">
                     <template x-for="(b, bi) in o.benefits" :key="bi">
@@ -906,18 +959,18 @@
                         </button>
                       </span>
                     </template>
-                    <input type="text" x-model="o.benefitInput"
+                    <input type="text" x-model="o.benefitInput" maxlength="50"
+                           :disabled="o.benefits.length >= 10"
                            @keydown.enter.prevent="addBenefit(o)" @blur="addBenefit(o)"
-                           class="min-w-[200px] flex-1 bg-transparent text-xs p-1 focus:outline-none"
-                           placeholder="Ketik fasilitas lalu tekan Enter...">
+                           class="min-w-[200px] flex-1 bg-transparent text-xs p-1 focus:outline-none disabled:opacity-50"
+                           :placeholder="o.benefits.length >= 10 ? 'Maksimal 10 fasilitas tercapai' : 'Ketik fasilitas lalu tekan Enter...'">
                   </div>
                 </div>
 
-                {{-- UPLOAD FOTO TEMPAT WISATA (MAKSIMAL 3 FOTO) --}}
+                {{-- UPLOAD FOTO  (MAKSIMAL 3 FOTO) --}}
                 <div class="mt-4 pt-3 border-t border-grey-1">
                   <div class="flex items-center justify-between mb-2">
-                    <label class="{{ $label }} mb-0">Foto Destinasi Wisata <span class="text-grey-2 font-normal">(Maksimal 3 Foto, JPG/PNG maks 3MB)</span></label>
-                    <span class="text-xs text-grey-deep">Akan ditampilkan di card pilihan wisata user</span>
+                    <label class="{{ $label }} mb-0">Foto Destinasi Wisata <span class="text-danger">*</span> <span class="text-grey-2 font-normal">(JPG/PNG maks 2 MB, wajib min. 1 foto)</span></label>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -968,42 +1021,58 @@
           <div class="border-b border-grey-1 pb-3">
             <span class="text-xs font-bold text-primary-1 uppercase tracking-wider">Kategori 3</span>
             <h2 class="text-base font-bold text-black mt-0.5">Desain Kaos & Panduan Ukuran</h2>
-            <p class="text-xs text-grey-2 mt-0.5">Pilihan desain baju seragam kegiatan beserta size chart.</p>
+            <p class="text-xs text-grey-2 mt-0.5">Pilihan desain baju seragam kegiatan.</p>
           </div>
 
           {{-- Pertanyaan & Deskripsi --}}
           <div class="mt-5 space-y-4">
             <div>
-              <label class="{{ $label }}">Pertanyaan Kategori</label>
-              <input type="text" x-model="form.kaos.question" class="{{ $input }}"
-                     placeholder="Tuliskan pertanyaan (contoh: Tentukan pilihan desain kaos seragam kegiatan:)">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Pertanyaan Kategori</label>
+                <span class="text-[11px] text-grey-2" x-text="(form.kaos.question || '').length + '/150'"></span>
+              </div>
+              <input type="text" x-model="form.kaos.question" maxlength="150" class="{{ $input }}"
+                     placeholder="Tuliskan pertanyaan (maks. 150 karakter)...">
             </div>
 
             <div>
-              <label class="{{ $label }}">Deskripsi & Ketentuan Ukuran Kaos <span class="text-grey-2 font-normal">(opsional)</span></label>
-              <textarea x-model="form.kaos.description" rows="3" class="{{ $input }} resize-none"
-                        placeholder="Informasi jenis bahan kain kaos, ketentuan pembagian ukuran, atau catatan ukuran keluarga..."></textarea>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="{{ $label }} mb-0">Deskripsi dan Info Tambahan <span class="text-grey-2 font-normal">(opsional)</span></label>
+                <span class="text-[11px] text-grey-2" x-text="(form.kaos.description || '').length + '/250'"></span>
+              </div>
+              <textarea x-model="form.kaos.description" maxlength="250" rows="3" class="{{ $input }} resize-none"
+                        placeholder="Informasi jenis bahan kain kaos, ketentuan pembagian ukuran, atau catatan ukuran keluarga (maks. 250 karakter)..."></textarea>
             </div>
           </div>
 
-          {{-- Mode Size Chart Toggle & Fleksibilitas Ukuran --}}
-          <div class="mt-5 rounded-xl border border-grey-1 bg-gray-50/60 p-4">
-            <span class="block text-xs font-bold text-black mb-2">Metode Size Chart:</span>
-            <div class="flex flex-wrap items-center gap-5">
-              <label class="flex items-center gap-2 text-xs font-semibold text-black cursor-pointer">
-                <input type="radio" value="manual" x-model="form.kaos.chart_mode" name="chart_mode" class="accent-primary-1">
-                <span>Tabel Ukuran Manual (cm)</span>
-              </label>
-              <label class="flex items-center gap-2 text-xs font-semibold text-black cursor-pointer">
-                <input type="radio" value="image" x-model="form.kaos.chart_mode" name="chart_mode" class="accent-primary-1">
-                <span>Unggah Gambar Panduan Ukuran</span>
-              </label>
+          {{-- Panduan Ukuran (Upload Gambar Size Chart) & Pilihan Ukuran Tersedia --}}
+          <div class="mt-5 rounded-xl border border-grey-1 bg-gray-50/60 p-4 space-y-4">
+            <div>
+              <label class="{{ $label }}">Berkas Gambar Panduan Ukuran (Size Chart) <span class="text-danger">*</span> <span class="text-grey-2 font-normal">(JPG/PNG maks 2 MB)</span></label>
+              <div class="relative">
+                <label class="flex h-40 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 bg-white hover:bg-primary-3/10 transition-colors overflow-hidden">
+                  <template x-if="form.kaos.chart_image_preview">
+                    <img :src="form.kaos.chart_image_preview" class="h-full w-full object-contain p-2" alt="Preview Chart">
+                  </template>
+                  <div x-show="!form.kaos.chart_image_preview" class="text-center p-3">
+                    <x-solar-gallery-add-linear class="mx-auto h-6 w-6 text-primary-1 mb-1" />
+                    <span class="block text-xs font-semibold text-primary-1">Pilih gambar panduan ukuran (JPG/PNG maks 2 MB, wajib)</span>
+                  </div>
+                  <input type="file" name="kaos_chart_image" accept="image/*" class="hidden" @change="pickChartImage($event)">
+                </label>
+                <template x-if="form.kaos.chart_image_preview">
+                  <button type="button" @click="removeChartImage()"
+                          class="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white border border-danger/40 text-danger shadow-xs hover:bg-rose-50 cursor-pointer"
+                          title="Hapus gambar size chart">
+                    <x-solar-close-circle-linear class="h-4 w-4" />
+                  </button>
+                </template>
+              </div>
             </div>
 
-            {{-- Mode Manual: Pilihan Ukuran & Input Ukuran Kustom Baru --}}
-            <div x-show="form.kaos.chart_mode === 'manual'" class="mt-4 pt-3 border-t border-grey-1/60">
+            <div class="pt-3 border-t border-grey-1/60">
               <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
-                <label class="{{ $label }} mb-0">Ukuran Standar yang Disediakan</label>
+                <label class="{{ $label }} mb-0">Ukuran Kaos yang Disediakan</label>
                 <div class="flex items-center gap-2">
                   <input type="text" x-model="customSizeInput"
                          @keydown.enter.prevent="addCustomSize()"
@@ -1024,59 +1093,6 @@
                 </template>
               </div>
 
-              {{-- Checkbox Opsi: Izinkan User Input Ukuran Sendiri jika Tidak Ada di List --}}
-              <div class="mt-3.5 flex items-center gap-2 bg-white p-2.5 rounded-xl border border-grey-1">
-                <input type="checkbox" id="allow_custom_size" x-model="form.kaos.allow_custom_user_size" class="h-4 w-4 accent-primary-1 cursor-pointer">
-                <label for="allow_custom_size" class="text-xs font-semibold text-black cursor-pointer select-none">
-                  Izinkan peserta menambahkan ukuran kustom sendiri saat voting jika ukuran yang dicari tidak tersedia
-                </label>
-              </div>
-
-              <div class="mt-3 overflow-x-auto rounded-xl border border-grey-1 bg-white p-2">
-                <table class="w-full min-w-[380px] text-xs">
-                  <thead>
-                    <tr class="bg-gray-50 text-grey-deep border-b border-gray-100">
-                      <th class="py-2 px-3 text-center font-bold">UKURAN</th>
-                      <th class="py-2 px-3 text-center font-bold">LEBAR DADA (CM)</th>
-                      <th class="py-2 px-3 text-center font-bold">PANJANG BADAN (CM)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <template x-for="s in activeSizes" :key="s">
-                      <tr class="border-b border-gray-50">
-                        <td class="py-2 px-3 text-center font-bold text-primary-1" x-text="s"></td>
-                        <td class="py-2 px-3">
-                          <input type="number" min="0" x-model="form.kaos.chart[s].chest"
-                                 class="h-8 w-full rounded-lg border border-grey-1 px-2 text-center text-xs focus:border-primary-1 focus:outline-none"
-                                 placeholder="Lebar">
-                        </td>
-                        <td class="py-2 px-3">
-                          <input type="number" min="0" x-model="form.kaos.chart[s].length"
-                                 class="h-8 w-full rounded-lg border border-grey-1 px-2 text-center text-xs focus:border-primary-1 focus:outline-none"
-                                 placeholder="Panjang">
-                        </td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {{-- Mode Gambar: Upload File --}}
-            <div x-show="form.kaos.chart_mode === 'image'" class="mt-4 pt-3 border-t border-grey-1/60">
-              <label class="{{ $label }}">Berkas Gambar Panduan Ukuran</label>
-              <label class="flex h-36 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 bg-white hover:bg-primary-3/10 transition-colors">
-                <template x-if="form.kaos.chart_image_preview">
-                  <img :src="form.kaos.chart_image_preview" class="h-full w-full object-contain p-2" alt="Preview Chart">
-                </template>
-                <div x-show="!form.kaos.chart_image_preview" class="text-center p-3">
-                  <x-solar-gallery-add-linear class="mx-auto h-6 w-6 text-primary-1 mb-1" />
-                  <span class="block text-xs font-semibold text-primary-1">Pilih gambar panduan ukuran (PNG/JPG maks 3 MB)</span>
-                </div>
-                <input type="file" name="kaos_chart_image" accept="image/*" class="hidden" @change="pickChartImage($event)">
-              </label>
-
-              {{-- Checkbox Opsi Ukuran Kustom pada Mode Gambar juga --}}
               <div class="mt-3.5 flex items-center gap-2 bg-white p-2.5 rounded-xl border border-grey-1">
                 <input type="checkbox" id="allow_custom_size_img" x-model="form.kaos.allow_custom_user_size" class="h-4 w-4 accent-primary-1 cursor-pointer">
                 <label for="allow_custom_size_img" class="text-xs font-semibold text-black cursor-pointer select-none">
@@ -1106,16 +1122,15 @@
                   </div>
 
                   <div class="mt-3">
-                    <label class="{{ $label }}">Nama / Tema Desain</label>
-                    <input type="text" x-model="o.name" class="{{ $input }}"
-                           placeholder="Nama desain (contoh: Polo Navy Gathering)">
+                    <label class="{{ $label }}">Nama Desain</label>
+                    <input type="text" x-model="o.name" maxlength="100" class="{{ $input }}"
+                           placeholder="Nama desain (maks. 100 karakter)">
                   </div>
 
                   {{-- UPLOAD FOTO DESAIN KAOS (MAKSIMAL 3 FOTO) --}}
                   <div class="mt-3 pt-2">
                     <div class="flex items-center justify-between mb-1.5">
-                      <label class="{{ $label }} mb-0">Foto Mockup Desain <span class="text-grey-2 font-normal">(Maksimal 3 Foto)</span></label>
-                      <span class="text-xs text-grey-deep">Tampak Depan, Belakang, Detail</span>
+                      <label class="{{ $label }} mb-0">Foto Desain <span class="text-danger">*</span> <span class="text-grey-2 font-normal">(Maks 2 MB, wajib min. 1 foto)</span></label>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2">

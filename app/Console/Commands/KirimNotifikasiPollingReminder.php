@@ -63,7 +63,7 @@ class KirimNotifikasiPollingReminder extends Command
             }
 
             // Notif ke admin: polling berakhir
-            $admins = User::where('role', 'admin')->get();
+            $admins = User::whereIn('role', ['admin', 'master_admin'])->get();
             foreach ($admins as $admin) {
                 Notifikasi::kirim(
                     $admin->id_user,

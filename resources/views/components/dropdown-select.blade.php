@@ -74,11 +74,13 @@
   @endif
 
   {{-- Trigger Button Sesuai Gambar Figma --}}
+  @php $isFull = str_contains((string) $attributes->get('class', ''), 'w-full'); @endphp
   <button type="button"
           @click="if (!disabled) open = !open"
           :disabled="disabled"
           @class([
             'inline-flex items-center justify-between gap-2.5 rounded-sm bg-white font-semibold transition-all shadow-xs focus:outline-none cursor-pointer disabled:opacity-40 disabled:pointer-events-none',
+            'w-full' => $isFull,
             'h-9 px-3.5 text-xs' => $size === 'md',
             'h-8 px-2.5 text-xs' => $size === 'sm',
             'border border-primary-1 text-primary-1 hover:bg-primary-3/20' => $variant === 'primary',
@@ -97,17 +99,17 @@
        x-transition:leave="transition ease-in duration-100"
        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
        x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
-       class="absolute left-0 top-full z-40 mt-1 max-h-60 overflow-y-auto min-w-full rounded-sm border border-primary-1 bg-white shadow-menu">
+       class="absolute left-0 top-full z-50 mt-1 max-h-60 overflow-y-auto w-full min-w-full rounded-sm border border-primary-1 bg-white shadow-menu">
 
     <div class="flex flex-col py-0.5">
-      <template x-for="opt in options" :key="opt.value">
+      <template x-for="(opt, idx) in options" :key="idx">
         <button type="button"
                 @click="select(opt.value, opt.label)"
-                class="flex h-9 w-full items-center px-3.5 text-sm font-semibold text-left transition-colors cursor-pointer"
+                class="flex min-h-9 w-full items-center px-3.5 py-2 text-xs font-semibold text-left transition-colors cursor-pointer"
                 :class="selectedVal == opt.value
                   ? 'bg-primary-1 text-white'
                   : 'bg-white text-primary-1 hover:bg-primary-3/50'">
-          <span x-text="opt.label" class="truncate"></span>
+          <span x-text="opt.label" class="break-words text-left"></span>
         </button>
       </template>
     </div>

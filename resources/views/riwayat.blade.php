@@ -121,8 +121,8 @@ function riwayatPageApp() {
                 if (res.ok) {
                     const json = await res.json();
                     const semua = json.data ?? [];
-                    // Tampilkan semua polling selesai atau polling terdahulu
-                    this.riwayatList = semua.filter(p => p.status === 'selesai');
+                    // Tampilkan semua polling selesai yang berstatus publik
+                    this.riwayatList = semua.filter(p => p.status === 'selesai' && Boolean(p.is_public ?? true));
                 }
             } catch(e) {
                 console.error('Gagal mengambil riwayat:', e);
@@ -145,35 +145,6 @@ function riwayatPageApp() {
 
         lihatHasil(poll) {
             const votes = Array.isArray(poll.partisipasi) ? poll.partisipasi : [];
-            const countBy = (key) => votes.reduce((acc, v) => {
-                if (v[key]) acc[v[key]] = (acc[v[key]] || 0) + 1;
-                return acc;
-            }, {});
-
-            const kelompokCounts = countBy('pilihan_kelompok');
-            const dipisahCount = kelompokCounts['dipisah'] || 0;
-            const digabungCount = kelompokCounts['digabung'] || 0;
-            let pesertaLabel = 'Belum ada suara';
-            if (dipisahCount + digabungCount > 0) {
-                pesertaLabel = dipisahCount >= digabungCount ? 'Dosen dan tendik dipisah' : 'Dosen dan tendik digabung';
-            } else if (poll.mode_kelompok) {
-                pesertaLabel = poll.mode_kelompok === 'dipisah' ? 'Dosen dan tendik dipisah' : 'Dosen dan tendik digabung';
-            }
-
-            const wisataCounts = countBy('id_paket');
-            const wisataList = Array.isArray(poll.paket_wisata) ? poll.paket_wisata : [];
-            const wisataUtama = wisataList.slice().sort((a, b) => (wisataCounts[b.id_paket] || 0) - (wisataCounts[a.id_paket] || 0))[0] || null;
-
-            const kaosCounts = countBy('id_kaos');
-            const kaosList = Array.isArray(poll.desain_kaos) ? poll.desain_kaos : [];
-            const kaosUtama = kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0] || null;
-
-            const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
-            const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
-            const benefitList = wisataUtama && wisataUtama.benefit
-                ? String(wisataUtama.benefit).split(',').map(b => b.trim()).filter(Boolean)
-                : [];
-
             const formatShortDate = (d) => {
                 if (!d) return '—';
                 const dt = new Date(d);
@@ -183,6 +154,61 @@ function riwayatPageApp() {
                 const yy = String(dt.getFullYear()).slice(-2);
                 return `${dd}/${mm}/${yy}`;
             };
+
+            const announced = poll.config && poll.config.announced_winners ? poll.config.announced_winners : null;
+
+            if (!announced && votes.length === 0) {
+                this.activeHistoryItem = {
+                    title: poll.nama_periode,
+                    start: formatShortDate(poll.tanggal_mulai),
+                    end: formatShortDate(poll.tanggal_selesai),
+                    participants: 0,
+                    peserta_type: 'Hasil voting kosong',
+                    kaos: null,
+                    wisata: null,
+                };
+                this.showResultModal = true;
+                return;
+            }
+
+            const countBy = (key) => votes.reduce((acc, v) => {
+                if (v[key]) acc[v[key]] = (acc[v[key]] || 0) + 1;
+                return acc;
+            }, {});
+
+            const kelompokCounts = countBy('pilihan_kelompok');
+            const topKelompokEntry = Object.entries(kelompokCounts).sort((a, b) => b[1] - a[1])[0];
+            let pesertaLabel = 'Belum ada suara';
+            if (announced && announced.peserta) {
+                pesertaLabel = announced.peserta;
+            } else if (topKelompokEntry) {
+                const rawKey = topKelompokEntry[0];
+                if (rawKey === 'dipisah') pesertaLabel = 'Dosen dan tendik dipisah';
+                else if (rawKey === 'digabung') pesertaLabel = 'Dosen dan tendik digabung';
+                else pesertaLabel = rawKey;
+            }
+
+            const wisataCounts = countBy('id_paket');
+            const wisataList = Array.isArray(poll.paket_wisata) ? poll.paket_wisata : [];
+            const wisataUtama = (announced && announced.id_paket
+                ? wisataList.find(w => String(w.id_paket) === String(announced.id_paket))
+                : null)
+                || wisataList.slice().sort((a, b) => (wisataCounts[b.id_paket] || 0) - (wisataCounts[a.id_paket] || 0))[0]
+                || null;
+
+            const kaosCounts = countBy('id_kaos');
+            const kaosList = Array.isArray(poll.desain_kaos) ? poll.desain_kaos : [];
+            const kaosUtama = (announced && announced.id_kaos
+                ? kaosList.find(k => String(k.id_kaos) === String(announced.id_kaos))
+                : null)
+                || kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0]
+                || null;
+
+            const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
+            const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
+            const benefitList = wisataUtama && wisataUtama.benefit
+                ? String(wisataUtama.benefit).split(',').map(b => b.trim()).filter(Boolean)
+                : [];
 
             const rawDurasi = wisataUtama && wisataUtama.durasi_perjalanan ? String(wisataUtama.durasi_perjalanan) : '';
             const durasiFormatted = rawDurasi
@@ -204,7 +230,6 @@ function riwayatPageApp() {
                     title: wisataUtama ? wisataUtama.nama_destinasi : '—',
                     kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : 'Wisata',
                     provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : null,
-                    rating: wisataUtama && wisataUtama.rating ? wisataUtama.rating : '—',
                     image: wisataUtama ? (wisataUtama.foto_url || wisataUtama.foto_destinasi || '') : '',
                     gallery: wisataGaleri,
                     lokasi: wisataUtama ? (wisataUtama.lokasi || wisataUtama.provinsi || '—') : '—',

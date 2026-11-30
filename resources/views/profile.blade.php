@@ -73,14 +73,15 @@
                 <div class="mb-6 flex flex-col items-center">
                     <div class="relative">
                         <div
-                            class="h-24 w-24 overflow-hidden rounded-full border-4 border-primary-1/20 bg-gray-100 shadow-sm">
-                            <template x-if="form.fotoPreview || profile.foto">
-                                <img :src="form.fotoPreview || profile.foto" alt="Foto profil"
+                            class="h-24 w-24 overflow-hidden rounded-full border-4 border-primary-1/20 bg-primary-1 shadow-sm flex items-center justify-center">
+                            <template x-if="!removeFoto && !photoFailed && (form.fotoPreview || profile.foto_url || profile.foto)">
+                                <img :src="form.fotoPreview || profile.foto_url || profile.foto" alt="Foto profil"
+                                    x-on:error="photoFailed = true"
                                     class="h-full w-full object-cover" />
                             </template>
-                            <template x-if="!form.fotoPreview && !profile.foto">
-                                <div class="flex h-full w-full items-center justify-center bg-primary-3">
-                                    <x-solar-user-bold class="h-10 w-10 text-primary-1" />
+                            <template x-if="removeFoto || photoFailed || (!form.fotoPreview && !profile.foto_url && !profile.foto)">
+                                <div class="flex h-full w-full items-center justify-center bg-primary-1 text-white text-2xl font-bold tracking-wide select-none">
+                                    <span x-text="getInitials(form.nama || profile.nama)"></span>
                                 </div>
                             </template>
                         </div>
@@ -96,7 +97,16 @@
                         </template>
                     </div>
                     <template x-if="editMode">
-                        <p class="mt-2 text-[11px] text-grey-2">Format JPG/PNG, maksimal 2 MB</p>
+                        <div class="mt-2 flex flex-col items-center gap-1.5">
+                            <p class="text-[11px] text-grey-2">Format JPG/PNG, maksimal 2 MB</p>
+                            <button type="button"
+                                    x-show="!removeFoto && !photoFailed && (form.fotoPreview || profile.foto_url || profile.foto)"
+                                    @click="removeFoto = true; form.fotoPreview = null; form.fotoFile = null;"
+                                    class="inline-flex items-center gap-1 text-[11px] font-semibold text-danger hover:underline cursor-pointer">
+                                <x-solar-trash-bin-trash-linear class="h-3.5 w-3.5" />
+                                <span>Hapus Foto Profil</span>
+                            </button>
+                        </div>
                     </template>
                 </div>
 
@@ -129,47 +139,41 @@
                             <x-solar-letter-linear class="h-4 w-4 text-primary-1" />
                             <span class="text-xs font-semibold text-primary-1">Email</span>
                         </div>
-                        <div class="flex-1 py-2 pr-3">
-                            <span class="text-xs sm:text-sm font-medium text-black"
+                        <div class="flex-1 py-2 pr-3 flex items-center justify-between gap-2">
+                            <span class="text-xs sm:text-sm font-medium"
+                                :class="editMode ? 'text-grey-2' : 'text-black'"
                                 x-text="profile.email ?? '—'"></span>
+                            <span x-show="editMode" x-cloak class="text-[11px] text-grey-2 shrink-0">(Tidak dapat diubah)</span>
                         </div>
                     </div>
 
-                    <!-- Pekerjaan -->
+                    <!-- Pekerjaan (readonly) -->
                     <div
                         class="flex items-center gap-3 rounded-xl border border-gray-100 bg-white shadow-xs overflow-hidden">
                         <div class="flex h-full w-[110px] shrink-0 items-center gap-2 bg-primary-3/50 px-3.5 py-3">
                             <x-solar-case-linear class="h-4 w-4 text-primary-1" />
                             <span class="text-xs font-semibold text-primary-1">Pekerjaan</span>
                         </div>
-                        <div class="flex-1 py-2 pr-3">
-                            <template x-if="!editMode">
-                                <span class="text-xs sm:text-sm font-semibold text-black"
-                                    x-text="profile.pekerjaan ?? '—'"></span>
-                            </template>
-                            <template x-if="editMode">
-                                <input type="text" x-model="form.pekerjaan"
-                                    class="h-9 w-full rounded-lg border border-grey-1 px-3 text-xs sm:text-sm text-black outline-none focus:border-primary-1" />
-                            </template>
+                        <div class="flex-1 py-2 pr-3 flex items-center justify-between gap-2">
+                            <span class="text-xs sm:text-sm font-semibold"
+                                :class="editMode ? 'text-grey-2 font-medium' : 'text-black'"
+                                x-text="profile.pekerjaan ?? '—'"></span>
+                            <span x-show="editMode" x-cloak class="text-[11px] text-grey-2 shrink-0">(Tidak dapat diubah)</span>
                         </div>
                     </div>
 
-                    <!-- Unit Kerja -->
+                    <!-- Unit Kerja (readonly) -->
                     <div
                         class="flex items-center gap-3 rounded-xl border border-gray-100 bg-white shadow-xs overflow-hidden">
                         <div class="flex h-full w-[110px] shrink-0 items-center gap-2 bg-primary-3/50 px-3.5 py-3">
                             <x-solar-buildings-linear class="h-4 w-4 text-primary-1" />
                             <span class="text-xs font-semibold text-primary-1">Unit Kerja</span>
                         </div>
-                        <div class="flex-1 py-2 pr-3">
-                            <template x-if="!editMode">
-                                <span class="text-xs sm:text-sm font-semibold text-black"
-                                    x-text="profile.unit_kerja ?? '—'"></span>
-                            </template>
-                            <template x-if="editMode">
-                                <input type="text" x-model="form.unit_kerja"
-                                    class="h-9 w-full rounded-lg border border-grey-1 px-3 text-xs sm:text-sm text-black outline-none focus:border-primary-1" />
-                            </template>
+                        <div class="flex-1 py-2 pr-3 flex items-center justify-between gap-2">
+                            <span class="text-xs sm:text-sm font-semibold"
+                                :class="editMode ? 'text-grey-2 font-medium' : 'text-black'"
+                                x-text="profile.unit_kerja ?? '—'"></span>
+                            <span x-show="editMode" x-cloak class="text-[11px] text-grey-2 shrink-0">(Tidak dapat diubah)</span>
                         </div>
                     </div>
 
@@ -297,10 +301,11 @@
                         class="inline-block rounded-md bg-primary-1 px-2.5 py-1 text-[11px] font-bold text-white mb-2">
                         Pilihan Peserta
                     </span>
-                    <p class="text-xs sm:text-sm font-semibold text-black">
-                        Kelompok Dosen dan Tendik <strong class="text-primary-1 uppercase"
-                            x-text="detailDipilih?.pilihan_kelompok ?? 'dipisah'"></strong>
-                    </p>
+                    <p x-show="detailDipilih?.periode_polling?.config?.peserta?.question" x-cloak
+                       class="text-[11px] text-grey-deep mb-1"
+                       x-text="detailDipilih?.periode_polling?.config?.peserta?.question"></p>
+                    <p class="text-xs sm:text-sm font-bold text-primary-1"
+                       x-text="detailDipilih?.pilihan_kelompok || '—'"></p>
                 </div>
 
                 <!-- 2. Kategori Paket Wisata Terpilih -->
@@ -310,8 +315,9 @@
                         Pilihan Paket Wisata
                     </span>
                     <div class="flex items-start gap-4">
-                        <template x-if="detailDipilih?.paket_wisata?.foto">
-                            <img :src="detailDipilih.paket_wisata.foto"
+                        <template x-if="resolveFoto(detailDipilih?.paket_wisata)">
+                            <img :src="resolveFoto(detailDipilih?.paket_wisata)"
+                                alt="Foto Paket Wisata"
                                 class="h-20 w-28 rounded-lg object-cover shrink-0 border border-gray-100">
                         </template>
                         <div class="space-y-1 min-w-0">
@@ -339,8 +345,9 @@
                         Pilihan Kaos & Ukuran
                     </span>
                     <div class="flex items-start gap-4">
-                        <template x-if="detailDipilih?.desain_kaos?.foto">
-                            <img :src="detailDipilih.desain_kaos.foto"
+                        <template x-if="resolveFoto(detailDipilih?.desain_kaos)">
+                            <img :src="resolveFoto(detailDipilih?.desain_kaos)"
+                                alt="Foto Desain Kaos"
                                 class="h-20 w-20 rounded-lg object-cover shrink-0 border border-gray-100">
                         </template>
                         <div class="space-y-2 min-w-0 flex-1">
@@ -351,8 +358,8 @@
                             <div class="space-y-1">
                                 <span class="block text-[11px] font-semibold text-grey-2">Daftar Ukuran:</span>
                                 <div class="flex flex-wrap gap-1.5">
-                                    <template x-if="detailDipilih?.detail_kaos && detailDipilih.detail_kaos.length > 0">
-                                        <template x-for="dk in detailDipilih.detail_kaos"
+                                    <template x-if="getDetailUkuran(detailDipilih).length > 0">
+                                        <template x-for="dk in getDetailUkuran(detailDipilih)"
                                             :key="dk.id_detail || dk.id_ukuran">
                                             <span
                                                 class="inline-flex items-center gap-1 rounded-md border border-primary-1 bg-primary-3/30 px-2.5 py-1 text-xs font-bold text-primary-1">
@@ -362,14 +369,17 @@
                                             </span>
                                         </template>
                                     </template>
-                                    <template
-                                        x-if="!detailDipilih?.detail_kaos || detailDipilih.detail_kaos.length === 0">
-                                        <span
-                                            class="inline-flex items-center gap-1 rounded-md border border-primary-1 bg-primary-3/30 px-2.5 py-1 text-xs font-bold text-primary-1">
-                                            <span x-text="detailDipilih?.ukuran_kaos?.kode_ukuran ?? 'L'"></span>
+                                    <template x-if="getDetailUkuran(detailDipilih).length === 0">
+                                        <template x-if="detailDipilih?.ukuran_kaos?.kode_ukuran">
                                             <span
-                                                class="rounded bg-primary-1 px-1.5 py-0.2 text-[10px] text-white">1x</span>
-                                        </span>
+                                                class="inline-flex items-center gap-1 rounded-md border border-primary-1 bg-primary-3/30 px-2.5 py-1 text-xs font-bold text-primary-1">
+                                                <span x-text="detailDipilih.ukuran_kaos.kode_ukuran"></span>
+                                                <span class="rounded bg-primary-1 px-1.5 py-0.2 text-[10px] text-white">1x</span>
+                                            </span>
+                                        </template>
+                                    </template>
+                                    <template x-if="getDetailUkuran(detailDipilih).length === 0 && !detailDipilih?.ukuran_kaos?.kode_ukuran">
+                                        <span class="text-xs text-grey-deep">—</span>
                                     </template>
                                 </div>
                             </div>
@@ -377,13 +387,6 @@
                     </div>
                 </div>
 
-            </div>
-
-            <!-- Footer Modal -->
-            <div class="border-t border-gray-100 px-6 py-3.5 bg-gray-50 flex justify-end">
-                <button type="button" @click="tutupModalDetail()" class="btn-secondary h-9 px-5 text-xs font-semibold">
-                    Tutup
-                </button>
             </div>
 
         </div>
@@ -397,11 +400,20 @@
             loadingRiwayat: true,
             editMode: false,
             saving: false,
+            photoFailed: false,
+            removeFoto: false,
             successMsg: '',
             errorMsg: '',
-            profile: @json(Auth:: user() ?? (object)[]),
-            form: @json(Auth:: user() ?? (object)[]),
+            profile: @json(Auth::user() ?? (object)[]),
+            form: @json(Auth::user() ?? (object)[]),
             riwayatList: [],
+
+            getInitials(name) {
+                const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+                if (!parts.length) return 'U';
+                if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+                return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+            },
 
             // Modal Popup Detail Pilihan Polling
             modalRiwayatOpen: false,
@@ -414,6 +426,38 @@
             tutupModalDetail() {
                 this.modalRiwayatOpen = false;
                 this.detailDipilih = null;
+            },
+            resolveFoto(obj) {
+                if (!obj) return '';
+                if (obj.foto_url) return obj.foto_url;
+                let raw = '';
+                if (Array.isArray(obj.galeri) && obj.galeri.length > 0) {
+                    raw = obj.galeri[0].url_foto || obj.galeri[0].foto || '';
+                }
+                if (!raw && obj.foto) {
+                    if (Array.isArray(obj.foto)) {
+                        raw = obj.foto[0] || '';
+                    } else if (typeof obj.foto === 'string' && obj.foto.trim().startsWith('[')) {
+                        try {
+                            const arr = JSON.parse(obj.foto);
+                            if (Array.isArray(arr)) raw = arr[0] || '';
+                        } catch (e) {}
+                    } else {
+                        raw = obj.foto;
+                    }
+                }
+                raw = String(raw || '').trim();
+                if (!raw) return '';
+                if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/') || raw.startsWith('data:')) {
+                    return raw;
+                }
+                return '/storage/' + raw.replace(/^\/+/, '');
+            },
+            getDetailUkuran(item) {
+                if (!item) return [];
+                if (Array.isArray(item.detail_ukuran) && item.detail_ukuran.length > 0) return item.detail_ukuran;
+                if (Array.isArray(item.detail_kaos) && item.detail_kaos.length > 0) return item.detail_kaos;
+                return [];
             },
             formatWaktu(waktuStr) {
                 if (!waktuStr) return '—';
@@ -444,6 +488,13 @@
                     const json = await res.json();
                     this.profile = json.data ?? this.profile;
                     this.form = { ...this.profile };
+                    try {
+                        const u = JSON.parse(localStorage.getItem('vonic_user') || '{}');
+                        u.nama = this.profile.nama || u.nama;
+                        u.foto = this.profile.foto_url || this.profile.foto || null;
+                        localStorage.setItem('vonic_user', JSON.stringify(u));
+                        window.dispatchEvent(new CustomEvent('vonic-profile-updated', { detail: { nama: u.nama, foto: u.foto } }));
+                    } catch (e) { }
                 } catch (e) {
                     if (!this.profile || !this.profile.nama) {
                         this.errorMsg = token ? 'Gagal memuat data profil.' : 'Silakan login terlebih dahulu untuk melihat data profil.';
@@ -469,6 +520,8 @@
             cancelEdit() {
                 this.form = { ...this.profile, fotoPreview: null, fotoFile: null };
                 this.editMode = false;
+                this.removeFoto = false;
+                this.photoFailed = false;
                 this.errorMsg = '';
             },
 
@@ -484,6 +537,8 @@
                     return;
                 }
                 this.errorMsg = '';
+                this.removeFoto = false;
+                this.photoFailed = false;
                 this.form.fotoFile = file;
                 const reader = new FileReader();
                 reader.onload = (e) => {
@@ -505,10 +560,12 @@
 
                     const fd = new FormData();
                     fd.append('nama', this.form.nama || '');
-                    fd.append('pekerjaan', this.form.pekerjaan || '');
-                    fd.append('unit_kerja', this.form.unit_kerja || '');
                     fd.append('no_telp', this.form.no_telp || '');
-                    if (this.form.fotoFile) fd.append('foto', this.form.fotoFile);
+                    if (this.removeFoto) {
+                        fd.append('remove_foto', '1');
+                    } else if (this.form.fotoFile) {
+                        fd.append('foto', this.form.fotoFile);
+                    }
 
                     const res = await fetch('/api/profile', { method: 'POST', headers, body: fd });
                     const json = await res.json().catch(() => ({}));
@@ -520,14 +577,19 @@
                     }
 
                     const d = json.data || {};
-                    this.profile = { ...this.profile, ...d, foto: d.foto_url || d.foto || this.profile.foto || null };
+                    const newFoto = this.removeFoto ? null : (d.foto_url || d.foto || null);
+                    this.profile = { ...this.profile, ...d, foto: newFoto, foto_url: newFoto };
                     this.form = { ...this.profile, fotoPreview: null, fotoFile: null };
+                    this.removeFoto = false;
+                    this.photoFailed = false;
 
                     try {
                         const u = JSON.parse(localStorage.getItem('vonic_user') || '{}');
-                        u.nama = d.nama || this.form.nama;
+                        u.nama = d.nama || this.profile.nama;
+                        u.foto = this.profile.foto || null;
                         localStorage.setItem('vonic_user', JSON.stringify(u));
                     } catch (e) { }
+                    window.dispatchEvent(new CustomEvent('vonic-profile-updated', { detail: this.profile }));
 
                     this.editMode = false;
                     this.successMsg = 'Data terbaru Anda berhasil diperbarui.';

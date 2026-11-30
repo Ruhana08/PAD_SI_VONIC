@@ -1,4 +1,4 @@
-﻿@extends('layouts.admin')
+@extends('layouts.admin')
 
 @section('title', 'Status Polling & Riwayat')
 
@@ -10,30 +10,10 @@
 
 <div class="space-y-6"
      x-data="{
-       modalMode: null, // null | 'blocked_active' | 'late_warning' | 'delete_draft' | 'delete_active' | 'delete_completed' | 'view_result'
+       modalMode: null, // null | 'delete_draft' | 'delete_active' | 'delete_completed' | 'view_result'
        targetPoll: null,
        activeHistoryItem: null,
        previewImage: null,
-
-       openPostModal(poll) {
-         this.targetPoll = poll;
-         // Kondisi 1: Hanya 1 voting aktif at a time
-         @if ($hasActivePolling)
-           this.modalMode = 'blocked_active';
-           return;
-         @endif
-
-         // Simulasi cek waktu setting polling vs waktu sekarang
-         // Jika melewati jam setting (asumsi late)
-         // Di sini kita trigger modal late_warning untuk verifikasi
-         this.modalMode = 'late_warning';
-       },
-
-       confirmPostNow() {
-         if (!this.targetPoll?.id_periode) return;
-         this.$refs.publishForm.action = '/admin/polling/' + this.targetPoll.id_periode + '/publish';
-         this.$refs.publishForm.submit();
-       },
 
        openDeleteModal(poll) {
          this.targetPoll = poll;
@@ -75,7 +55,6 @@
           <thead>
             <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-center">
               <th class="rounded-l-sm py-3 px-3 text-center w-px whitespace-nowrap">NO.</th>
-              <th class="py-3 px-3 text-center min-w-[120px] whitespace-nowrap">ID</th>
               <th class="py-3 px-4 text-center min-w-[240px]">POLLING</th>
               <th class="py-3 px-4 text-center w-px whitespace-nowrap">WAKTU MULAI</th>
               <th class="py-3 px-4 text-center w-px whitespace-nowrap">WAKTU SELESAI</th>
@@ -93,15 +72,10 @@
                   </span>
                 </td>
 
-                {{-- ID --}}
-                <td class="border-b border-gray-100 py-3.5 px-3 text-center font-medium text-black whitespace-nowrap">
-                  {{ $p['id'] }}
-                </td>
-
                 {{-- Polling Name (Bisa diklik untuk melihat analitik jika Aktif atau Selesai) --}}
                 <td class="border-b border-gray-100 py-3.5 px-4 font-semibold text-black">
                   @if ($p['status'] === 'Aktif' || $p['status'] === 'Selesai')
-                    <a href="{{ route('admin.polling.detail', ['id' => $p['id']]) }}" class="hover:text-primary-1 hover:underline transition-colors" title="Lihat Statistik & Analitik Lengkap">
+                    <a href="{{ route('admin.polling.detail', ['id' => $p['id_periode']]) }}" class="hover:text-primary-1 hover:underline transition-colors" title="Lihat Statistik & Analitik Lengkap">
                       {{ $p['name'] }}
                     </a>
                   @else
@@ -137,29 +111,25 @@
                   </span>
                 </td>
 
-                {{-- Aksi: 4 slot tombol konsisten (Lihat Hasil Analitik, Edit, Post/Upload, Hapus) --}}
+                {{-- Aksi: Lihat, Edit, Hapus (Post polling hanya melalui halaman Edit Polling) --}}
                 <td class="border-b border-gray-100 py-3.5 px-3 text-left">
                   <div class="flex items-center justify-start gap-2">
                     @if ($p['status'] === 'Draft')
-                      {{-- Draft: Lihat -> edit draft, Edit aktif, Post aktif, Hapus aktif --}}
-                      <x-action-button type="view" :href="route('admin.polling.create', ['id' => $p['id_periode']])" data-turbo="false" label="Lihat & Lanjutkan Draft Polling" />
-                      <x-action-button type="edit" :href="route('admin.polling.create', ['id' => $p['id_periode']])" data-turbo="false" label="Edit Polling" />
-                      <x-action-button type="upload" label="Publikasikan Polling"
-                                       @click="openPostModal({{ json_encode($p) }})" />
+                      {{-- Draft: Lihat disabled, Edit ke halaman pembuatan polling berisi draft --}}
+                      <x-action-button type="view" :disabled="true" label="Draft polling belum memiliki hasil untuk dilihat" />
+                      <x-action-button type="edit" :href="route('admin.polling.create', ['id' => $p['id_periode']])" label="Edit Draft Polling" />
                       <x-action-button type="delete" label="Hapus Polling"
                                        @click="openDeleteModal({{ json_encode($p) }})" />
                     @elseif ($p['status'] === 'Aktif')
                       {{-- Aktif: Lihat -> ke halaman Polling Aktif (dengan sidebar) --}}
                       <x-action-button type="view" :href="route('admin.polling.aktif')" label="Lihat Halaman Polling Aktif" />
                       <x-action-button type="edit" :disabled="true" label="Tidak dapat mengedit polling yang sedang aktif" />
-                      <x-action-button type="upload" :disabled="true" label="Polling sudah aktif" />
                       <x-action-button type="delete" label="Hentikan / Akhiri Polling"
                                        @click="openDeleteModal({{ json_encode($p) }})" />
                     @else
                       {{-- Selesai: Lihat -> ke halaman Detail Arsip (tanpa sidebar) --}}
                       <x-action-button type="view" :href="route('admin.polling.detail', ['id' => $p['id_periode']])" label="Lihat Rincian & Analitik Voting" />
                       <x-action-button type="edit" :disabled="true" label="Polling yang telah selesai tidak dapat diedit" />
-                      <x-action-button type="upload" :disabled="true" label="Polling sudah selesai" />
                       <x-action-button type="delete" label="Hapus Polling"
                                        @click="openDeleteModal({{ json_encode($p) }})" />
                     @endif
@@ -168,13 +138,11 @@
               </tr>
             @empty
               <tr>
-                <td colspan="7" class="py-12 bg-white">
+                <td colspan="6" class="py-12 bg-white">
                   <x-empty-state 
                     icon="solar-clipboard-list-linear"
                     title="Belum Ada Polling yang Dibuat"
-                    message="Saat ini belum ada sesi pemilihan atau kegiatan polling aktif. Mulai buat polling pertama untuk civitas DTEDI."
-                    actionText="+ Buat Polling Baru"
-                    :actionUrl="route('admin.polling.create')" />
+                    message="Saat ini belum ada sesi pemilihan atau kegiatan polling aktif. Mulai buat polling pertama untuk civitas DTEDI." />
                 </td>
               </tr>
             @endforelse
@@ -192,6 +160,8 @@
         pub: @json($publicIds),
         snapshot: [],
         editMode: false,
+        savingAccess: false,
+        accessSavedMsg: '',
         page: 1,
         perPage: 10,
 
@@ -234,8 +204,34 @@
           this.pub = this.snapshot;
           this.editMode = false;
         },
-        save() {
-          this.editMode = false;
+        async save() {
+          if (this.savingAccess) return;
+          this.savingAccess = true;
+          this.accessSavedMsg = '';
+          try {
+            const res = await fetch('{{ route('admin.polling.arsip.access') }}', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+              },
+              credentials: 'same-origin',
+              body: JSON.stringify({ public_ids: this.pub })
+            });
+            const json = await res.json().catch(() => ({}));
+            if (res.ok && json.success) {
+              this.editMode = false;
+              this.accessSavedMsg = 'Akses riwayat berhasil diperbarui.';
+              setTimeout(() => { this.accessSavedMsg = ''; }, 3500);
+            } else {
+              alert(json.message || 'Gagal menyimpan pengaturan akses.');
+            }
+          } catch (e) {
+            alert('Terjadi kesalahan jaringan saat menyimpan akses.');
+          } finally {
+            this.savingAccess = false;
+          }
         }
       };
     }
@@ -276,7 +272,7 @@
             </tr>
           </thead>
           <tbody>
-            <template x-for="(h, i) in pageItems" x-bind:key="h.id">
+            <template x-for="(h, i) in pageItems" :key="'hist-' + h.id">
               <tr class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white"
                   x-bind:class="[editMode ? 'cursor-pointer hover:bg-primary-3/50' : '', editMode && isPub(h.id) ? 'bg-primary-3' : '']"
                   x-on:click="toggle(h.id)">
@@ -289,7 +285,7 @@
                         x-text="String((page - 1) * perPage + i + 1).padStart(2, '0')"></span>
                 </td>
                 <td class="border-b border-gray-100 py-3.5 px-4 font-semibold text-black">
-                  <a :href="'{{ route('admin.polling.aktif') }}'" class="hover:text-primary-1 hover:underline transition-colors" title="Buka Detail Analitik" x-text="h.title"></a>
+                  <a :href="'/admin/polling/detail/' + h.id" class="hover:text-primary-1 hover:underline transition-colors" title="Buka Detail Analitik" x-text="h.title"></a>
                 </td>
                 <td class="border-b border-gray-100 py-3.5 px-4 text-grey-deep leading-relaxed"
                     x-bind:title="h.description" x-text="h.description"></td>
@@ -358,11 +354,13 @@
         </div>
       </div>
 
+      <div x-show="accessSavedMsg" x-cloak class="mt-3 rounded-lg bg-success-soft px-3 py-2 text-[11px] font-semibold text-success" x-text="accessSavedMsg"></div>
+
       <div x-show="editMode" x-cloak class="mt-5 space-y-2 border-t border-gray-100 pt-4">
         <p class="text-xs leading-snug text-grey-deep">Centang baris yang ingin dijadikan publik.</p>
-        <button type="button" x-on:click="save()"
-                class="w-full rounded-xl bg-primary-1 py-2 text-xs font-semibold text-white shadow-menu hover:bg-primary-4 transition-all">
-          Simpan
+        <button type="button" x-on:click="save()" :disabled="savingAccess"
+                class="w-full rounded-xl bg-primary-1 py-2 text-xs font-semibold text-white shadow-menu hover:bg-primary-4 disabled:opacity-50 transition-all cursor-pointer">
+          <span x-text="savingAccess ? 'Menyimpan...' : 'Simpan'"></span>
         </button>
         <button type="button" x-on:click="cancel()"
                 class="w-full rounded-xl border border-grey-1 bg-white py-2 text-xs font-semibold text-grey-deep shadow-xs hover:bg-gray-50 transition-all">
@@ -374,51 +372,7 @@
 
   {{-- ===== POPUP MODAL DIALOGS ===== --}}
 
-  {{-- 1. Peringatan: Sudah Ada Voting Aktif --}}
-  <x-modal show="modalMode === 'blocked_active'" close="modalMode = null" maxWidth="sm">
-    <div class="p-6 text-center">
-      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600 mb-4">
-        <x-solar-danger-circle-linear class="h-6 w-6" />
-      </div>
-      <h3 class="text-base font-bold text-black">Tidak Dapat Mempublikasikan</h3>
-      <p class="mt-2 text-xs text-grey-deep leading-relaxed">
-        Saat ini sudah ada voting yang sedang berjalan (<span class="font-semibold text-primary-1">Piknik DTEDI Periode 2026</span>). Sistem hanya mengizinkan <strong>1 polling aktif</strong> dalam satu waktu.
-      </p>
-      <div class="mt-6">
-        <button type="button"
-                @click="modalMode = null"
-                class="w-full rounded-xl bg-primary-1 py-2 text-xs font-semibold text-white shadow-menu hover:bg-primary-4 transition-all">
-          Mengerti
-        </button>
-      </div>
-    </div>
-  </x-modal>
-
-  {{-- 2. Konfirmasi: Jam Setting Sudah Terlewat --}}
-  <x-modal show="modalMode === 'late_warning'" close="modalMode = null" maxWidth="sm">
-    <div class="p-6 text-center">
-      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-primary-1 mb-4">
-        <x-solar-clock-circle-linear class="h-6 w-6" />
-      </div>
-      <h3 class="text-base font-bold text-black">Waktu Mulai Telah Terlewat</h3>
-      <p class="mt-2 text-xs text-grey-deep leading-relaxed">
-        Waktu mulai polling ini sudah terlewat dari jadwal yang ditentukan. Durasi voting akan berjalan hingga waktu penutupan yang telah di-setting sebelumnya.
-      </p>
-      <div class="mt-6 flex items-center gap-3">
-        <a :href="'{{ route('admin.polling.create') }}?id=' + (targetPoll ? targetPoll.id : '')"
-           class="flex-1 rounded-xl border border-grey-1 bg-white py-2 text-xs font-semibold text-grey-deep shadow-xs hover:bg-gray-50 transition-all text-center">
-          Edit Waktu
-        </a>
-        <button type="button"
-                @click="confirmPostNow()"
-                class="flex-1 rounded-xl bg-primary-1 py-2 text-xs font-semibold text-white shadow-menu hover:bg-primary-4 transition-all">
-          Tetap Post
-        </button>
-      </div>
-    </div>
-  </x-modal>
-
-  {{-- 3. Konfirmasi Hapus: Polling Berstatus Aktif (Mengubah status menjadi Selesai) --}}
+  {{-- 1. Konfirmasi Hapus: Polling Berstatus Aktif (Mengubah status menjadi Selesai) --}}
   <x-modal show="modalMode === 'delete_active'" close="modalMode = null" maxWidth="sm">
     <div class="p-6 text-center">
       <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-danger mb-4">

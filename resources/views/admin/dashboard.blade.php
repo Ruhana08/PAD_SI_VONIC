@@ -15,24 +15,36 @@
         <p class="text-sm text-primary-1">Pantau partisipasi, suara masuk, dan peserta yang belum memilih dalam satu tampilan.</p>
       </div>
 
-      <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <x-stat-card 
-          label="Partisipasi" 
-          :value="$totalVote['percent'] . '%'" 
-          :sub="$totalVote['received'] . ' suara diterima'" 
-        />
-        <x-stat-card 
-          label="Suara Masuk" 
-          :value="$totalVote['received']" 
-          :sub="'Dari ' . ($totalVote['received'] + $totalVote['pending']) . ' peserta'" 
-        />
-        <x-stat-card 
-          label="Belum Memilih" 
-          :value="$totalVote['pending']" 
-          :sub="round(($totalVote['pending'] / max(1, $totalVote['received'] + $totalVote['pending'])) * 100) . '% peserta belum memilih'" 
-          variant="danger" 
-        />
-      </div>
+      @if (!($hasActivePolling ?? false))
+        <div class="mt-6 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-grey-1 bg-gray-50/50 p-8 text-center">
+          <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-3/50 text-primary-1 mb-3">
+            <x-solar-chart-square-linear class="h-6 w-6" />
+          </div>
+          <p class="text-sm font-bold text-black">Belum Ada Polling Aktif</p>
+          <p class="mt-1 text-xs text-grey-deep max-w-sm">
+            Ringkasan partisipasi, suara masuk, dan peserta yang belum memilih akan muncul setelah ada polling yang aktif.
+          </p>
+        </div>
+      @else
+        <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <x-stat-card 
+            label="Partisipasi" 
+            :value="$totalVote['percent'] . '%'" 
+            :sub="$totalVote['received'] . ' suara diterima'" 
+          />
+          <x-stat-card 
+            label="Suara Masuk" 
+            :value="$totalVote['received']" 
+            :sub="'Dari ' . ($totalVote['received'] + $totalVote['pending']) . ' peserta'" 
+          />
+          <x-stat-card 
+            label="Belum Memilih" 
+            :value="$totalVote['pending']" 
+            :sub="round(($totalVote['pending'] / max(1, $totalVote['received'] + $totalVote['pending'])) * 100) . '% peserta belum memilih'" 
+            variant="danger" 
+          />
+        </div>
+      @endif
     </x-card>
 
     {{-- Waktu Tersisa --}}
@@ -45,20 +57,27 @@
         <h2 class="text-lg font-bold text-primary-1">Waktu Tersisa</h2>
       </div>
 
-      <div class="my-4">
-        <x-countdown :days="$countdown['days']" :hours="$countdown['hours']" :minutes="$countdown['minutes']" />
-      </div>
+      @if (!($hasActivePolling ?? false))
+        <div class="my-4 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-grey-1 bg-gray-50/50 p-5 text-center">
+          <p class="text-xs font-bold text-black">Belum Ada Polling Aktif</p>
+          <p class="mt-1 text-[11px] text-grey-deep">Timer hitung mundur akan aktif saat polling berjalan.</p>
+        </div>
+      @else
+        <div class="my-4">
+          <x-countdown :days="$countdown['days']" :hours="$countdown['hours']" :minutes="$countdown['minutes']" />
+        </div>
 
-      <div class="rounded-xl bg-gray-50/80 p-3">
-        <p class="text-xs font-semibold text-primary-1">Penutupan</p>
-        <p class="mt-1 text-sm font-semibold text-black">
-          @if ($deadline === '-' || ($countdown['days'] == 0 && $countdown['hours'] == 0 && $countdown['minutes'] == 0))
-            <span class="text-grey-deep">Tanggal Tidak Aktif</span>
-          @else
-            {{ $deadline }}
-          @endif
-        </p>
-      </div>
+        <div class="rounded-xl bg-gray-50/80 p-3">
+          <p class="text-xs font-semibold text-primary-1">Penutupan</p>
+          <p class="mt-1 text-sm font-semibold text-black">
+            @if ($deadline === '-' || ($countdown['days'] == 0 && $countdown['hours'] == 0 && $countdown['minutes'] == 0))
+              <span class="text-grey-deep">Tanggal Tidak Aktif</span>
+            @else
+              {{ $deadline }}
+            @endif
+          </p>
+        </div>
+      @endif
     </x-card>
 
   </div>
@@ -84,10 +103,17 @@
           <div class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-3/50 text-primary-1 mb-3">
             <x-solar-chart-square-linear class="h-6 w-6" />
           </div>
-          <p class="text-sm font-bold text-black">Belum Ada Polling Aktif</p>
-          <p class="mt-1 text-xs text-grey-deep max-w-sm">
-            Saat ini tidak ada sesi pemungutan suara yang sedang berjalan. Hasil pilihan teratas akan muncul secara real-time saat voting dimulai.
-          </p>
+          @if ($hasActivePolling ?? false)
+            <p class="text-sm font-bold text-black">Hasil voting kosong</p>
+            <p class="mt-1 text-xs text-grey-deep max-w-sm">
+              Polling sudah aktif, namun belum ada suara yang masuk saat ini. Hasil pilihan teratas akan tampil setelah ada peserta yang memilih.
+            </p>
+          @else
+            <p class="text-sm font-bold text-black">Belum Ada Polling Aktif</p>
+            <p class="mt-1 text-xs text-grey-deep max-w-sm">
+              Saat ini tidak ada sesi pemungutan suara yang sedang berjalan. Hasil pilihan teratas akan muncul secara real-time saat voting dimulai.
+            </p>
+          @endif
         </div>
       @else
         <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
