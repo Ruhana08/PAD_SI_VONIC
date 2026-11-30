@@ -15,6 +15,8 @@
         
         <!-- Tombol Batalkan -->
         <a href="{{ route('home') }}"
+           x-show="!loading && !loadError && !sudahVote && step < 5"
+           x-cloak
            class="flex h-11 items-center gap-2 rounded-xl border border-grey-1 bg-white px-4 text-xs font-semibold text-grey-deep shadow-xs transition-colors hover:border-danger hover:text-danger">
             <x-solar-close-circle-linear class="h-5 w-5" />
             <span>Batalkan</span>
@@ -91,6 +93,8 @@
     <div class="xl:hidden mx-auto w-full max-w-[860px] px-3 sm:px-4 pt-4 space-y-3">
         <div class="flex items-center justify-between gap-3">
             <a href="{{ route('home') }}"
+               x-show="!loading && !loadError && !sudahVote && step < 5"
+               x-cloak
                class="inline-flex h-10 items-center gap-2 rounded-xl border border-grey-1 bg-white px-3.5 text-xs font-semibold text-grey-deep shadow-xs transition-colors hover:border-danger hover:text-danger">
                 <x-solar-close-circle-linear class="h-4 w-4" />
                 <span>Batalkan</span>
@@ -264,10 +268,13 @@
                     </div>
                 </div>
 
-                <!-- Subtitle & Bar Filter Interaktif -->
-                <div class="space-y-2">
-                    <p class="text-xs font-semibold text-black" x-show="wisataQuestion" x-cloak x-text="wisataQuestion"></p>
-                    <p class="text-xs text-grey-deep" x-text="wisataDescription || 'Silakan memilih paket wisata yang diinginkan.'"></p>
+                <!-- Deskripsi Pertanyaan & Bar Filter Interaktif -->
+                <div class="space-y-4">
+                    <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-6">
+                        <h3 class="text-base sm:text-lg font-bold text-black tracking-tight leading-snug"
+                            x-text="wisataQuestion || 'Silakan memilih paket wisata yang diinginkan.'"></h3>
+                        <p x-show="wisataDescription" x-cloak class="mt-2 text-xs sm:text-sm text-grey-deep leading-relaxed" x-text="wisataDescription"></p>
+                    </div>
 
                     <!-- Filter Pill Bar: Tidak terpotong overflow & dropdown z-index 50 -->
                     <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 relative z-20">
@@ -520,9 +527,11 @@
                     </div>
                 </div>
 
-                <div class="space-y-1">
-                    <p class="text-xs font-semibold text-black" x-show="kaosQuestion" x-cloak x-text="kaosQuestion"></p>
-                    <p class="text-xs text-grey-deep" x-text="kaosDescription || 'Silakan memilih Desain Kaos & Ukuran yang diinginkan (bisa memilih lebih dari 1 ukuran untuk anggota keluarga).'"></p>
+                <!-- Deskripsi Pertanyaan -->
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-6">
+                    <h3 class="text-base sm:text-lg font-bold text-black tracking-tight leading-snug"
+                        x-text="kaosQuestion || 'Silakan memilih desain kaos & ukuran yang diinginkan.'"></h3>
+                    <p x-show="kaosDescription" x-cloak class="mt-2 text-xs sm:text-sm text-grey-deep leading-relaxed" x-text="kaosDescription"></p>
                 </div>
 
                 <!-- Section Size Chart (Dinamis: Gambar atau Tabel Ukuran dari Form Pembuatan) -->
@@ -903,10 +912,7 @@ function votingApp() {
         // Data dari API
         pesertaQuestion: '',
         pesertaDescription: '',
-        pesertaOptions: [
-            'Kelompok Dosen dan Tenaga Kependidikan (Tendik) dipisah',
-            'Kelompok Dosen dan Tenaga Kependidikan (Tendik) digabung',
-        ],
+        pesertaOptions: [],
         wisataQuestion: '',
         wisataDescription: '',
         kaosQuestion: '',
@@ -1017,6 +1023,29 @@ function votingApp() {
                 if (!periode) {
                     this.loadError = 'Informasi periode polling tidak ditemukan.';
                     return;
+                }
+
+                if (periode.status !== 'aktif') {
+                    this.loadError = 'Periode polling ini sudah berakhir atau tidak aktif.';
+                    return;
+                }
+
+                if (periode.tanggal_mulai) {
+                    const startT = (periode.config && periode.config.start_time) ? String(periode.config.start_time).slice(0, 5) : '00:00';
+                    const startDt = new Date(periode.tanggal_mulai + 'T' + startT + ':00+07:00');
+                    if (!isNaN(startDt.getTime()) && Date.now() < startDt.getTime()) {
+                        this.loadError = 'Pemungutan suara belum dimulai. Akan dibuka pada ' + startT + ' WIB.';
+                        return;
+                    }
+                }
+
+                if (periode.tanggal_selesai) {
+                    const endT = (periode.config && periode.config.end_time) ? String(periode.config.end_time).slice(0, 5) : '23:59';
+                    const endDt = new Date(periode.tanggal_selesai + 'T' + endT + ':59+07:00');
+                    if (!isNaN(endDt.getTime()) && Date.now() >= endDt.getTime()) {
+                        this.loadError = 'Batas waktu pemungutan suara telah berakhir. Hasil voting sedang diproses.';
+                        return;
+                    }
                 }
 
                 // Update page title

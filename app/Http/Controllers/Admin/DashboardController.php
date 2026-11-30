@@ -12,15 +12,17 @@ class DashboardController extends Controller
     {
         $periodeAktif = PeriodePolling::with(['paketWisata', 'desainKaos', 'partisipasi.user'])
             ->where('status', 'aktif')
+            ->orderByDesc('id_periode')
             ->first();
 
         if (! $periodeAktif) {
             return view('admin.dashboard', [
-                'countdown'  => ['days' => 0, 'hours' => 0, 'minutes' => 0],
-                'deadline'   => '-',
-                'totalVote'  => ['percent' => 0, 'received' => 0, 'pending' => 0],
-                'activities' => collect(),
-                'categories' => [],
+                'hasActivePolling' => false,
+                'countdown'        => ['days' => 0, 'hours' => 0, 'minutes' => 0],
+                'deadline'         => '-',
+                'totalVote'        => ['percent' => 0, 'received' => 0, 'pending' => 0],
+                'activities'       => collect(),
+                'categories'       => [],
             ]);
         }
 
@@ -46,7 +48,11 @@ class DashboardController extends Controller
 
         $partisipasi = $periodeAktif->partisipasi->filter(fn($pt) => $pt->user !== null)->values();
         $totalReceived = $partisipasi->count();
-        $totalSivitas = max($totalReceived, \App\Models\User::where('role', 'user')->count());
+        $activeUserQuery = \App\Models\User::where('role', 'user');
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'status')) {
+            $activeUserQuery->where('status', 'aktif');
+        }
+        $totalSivitas = max($totalReceived, $activeUserQuery->count());
         $percent = $totalSivitas > 0 ? round(($totalReceived / $totalSivitas) * 100) : 0;
         $totalVote = [
             'percent'  => $percent,
@@ -86,14 +92,10 @@ class DashboardController extends Controller
             ->filter()
             ->values();
 
-        if ($pesertaLabels->isEmpty()) {
-            $pesertaLabels = collect(['Dosen dan tendik dipisah', 'Dosen dan tendik digabung']);
-        }
-
         $pesertaOptions = $pesertaLabels->map(function ($label) use ($partisipasi, $wisataTotal) {
             $cnt = $partisipasi->filter(function ($pt) use ($label) {
-                $val = (string) ($pt->pilihan_kelompok ?? '');
-                if ($val === $label) return true;
+                $val = trim((string) ($pt->pilihan_kelompok ?? ''));
+                if ($val === $label || strcasecmp($val, $label) === 0) return true;
                 if ($val === 'dipisah' && str_contains(strtolower($label), 'pisah')) return true;
                 if ($val === 'digabung' && str_contains(strtolower($label), 'gabung')) return true;
                 return false;

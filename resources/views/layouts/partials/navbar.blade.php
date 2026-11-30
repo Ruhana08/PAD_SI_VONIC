@@ -4,7 +4,10 @@
   $navFoto = $navUser?->foto_url ?? '';
 @endphp
 <header id="admin-navbar"
+        data-turbo-permanent
+        class="fixed left-3 right-3 sm:left-4 sm:right-4 top-3 sm:top-4 z-30 flex h-[72px] sm:h-[80px] items-center justify-between rounded-2xl bg-white px-4 sm:px-6 shadow-nav"
         x-data="{
+            ready: false,
             scrolled: false,
             userName: @js($navName),
             userPhoto: @js($navFoto),
@@ -17,6 +20,7 @@
             },
             init() {
                 this.scrolled = (window.scrollY > 16);
+                requestAnimationFrame(() => { this.ready = true; });
                 window.addEventListener('scroll', () => { this.scrolled = (window.scrollY > 16) }, { passive: true });
                 window.addEventListener('vonic-profile-updated', (e) => {
                     if (e.detail?.nama) this.userName = e.detail.nama;
@@ -27,9 +31,12 @@
                 });
             }
         }"
-        :class="scrolled
-          ? 'fixed inset-x-0 top-0 z-30 flex h-[72px] items-center justify-between bg-white/95 backdrop-blur-md px-4 sm:px-8 shadow-nav border-b border-gray-100 transition-all duration-300'
-          : 'fixed left-3 right-3 sm:left-4 sm:right-4 top-3 sm:top-4 z-30 flex h-[72px] sm:h-[80px] items-center justify-between rounded-2xl bg-white px-4 sm:px-6 shadow-nav transition-all duration-300'">
+        :class="[
+          ready ? 'transition-all duration-300 ease-out' : '',
+          scrolled
+            ? '!left-0 !right-0 !top-0 !rounded-none !h-[72px] !px-4 sm:!px-8 border-b border-gray-100 !bg-white/95 backdrop-blur-md'
+            : ''
+        ]">
 
   <!-- Kiri: Hamburger Mobile + Logo UGM, Divider Biru, Logo Vonic, dan Judul Admin Area -->
   <div class="flex items-center gap-2.5 sm:gap-4">
@@ -99,9 +106,6 @@
                  credentials: 'same-origin'
                }).catch(() => {});
              }
-             if (notif.link) {
-               window.location.href = notif.link;
-             }
            },
            async markAllAsRead() {
              this.notifications.forEach(n => n.read = true);
@@ -164,22 +168,22 @@
           </div>
 
           <template x-for="notif in notifications" :key="notif.id">
-            <a :href="notif.link || '#'"
-               @click.prevent="markAsRead(notif)"
-               class="block py-2.5 px-3 rounded-xl transition-colors hover:bg-gray-50"
-               :class="notif.read ? 'opacity-70' : 'bg-primary-3/20'">
+            <button type="button"
+                    @click="markAsRead(notif)"
+                    class="block w-full text-left py-2.5 px-3 rounded-xl transition-colors hover:bg-gray-50 cursor-pointer"
+                    :class="notif.read ? 'opacity-70' : 'bg-primary-3/20'">
               <div class="flex items-center justify-between gap-2">
                 <p class="text-xs font-bold text-black truncate" x-text="notif.title"></p>
                 <span class="text-[10px] text-grey-2 shrink-0" x-text="notif.time"></span>
               </div>
               <p class="text-[11px] text-grey-deep leading-relaxed mt-1 line-clamp-2" x-text="notif.message"></p>
-            </a>
+            </button>
           </template>
         </div>
 
         <!-- Footer Notifikasi -->
         <div class="mt-2 pt-2.5 border-t border-grey-1 text-center">
-          <a href="{{ route('admin.notifikasi') }}"
+          <a href="{{ route('admin.notifikasi') }}" data-turbo="false"
              class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary-1 hover:underline">
             <x-solar-arrow-right-linear class="h-3.5 w-3.5" />
             <span>Lihat semua notifikasi</span>
@@ -227,7 +231,7 @@
            class="absolute right-0 top-full z-40 min-w-[160px] pt-2">
 
         <div class="flex flex-col gap-1 rounded-2xl border border-grey-1 bg-white p-2 shadow-lg">
-          <a href="{{ route('admin.profil') }}"
+          <a href="{{ route('admin.profil') }}" data-turbo="false"
              class="flex h-10 items-center rounded-xl px-3 text-xs font-semibold text-gray-700 transition-colors hover:bg-primary-3/40 hover:text-primary-1">
             <x-solar-user-linear class="mr-2 h-4 w-4" />
             <span>Profile</span>

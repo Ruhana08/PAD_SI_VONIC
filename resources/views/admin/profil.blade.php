@@ -19,35 +19,36 @@
     password_confirmation: '',
     photo_preview: ''
   },
-  addAccountForm: {
-    email: '',
-    password: '',
-    showPassword: false
-  },
   showCurrentPw: false,
   showNewPw: false,
   showConfirmPw: false,
   photoFailed: false,
   removeFoto: false,
+  deleteLogTarget: null,
   getInitials(name) {
     const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return 'A';
     if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   },
-  deleteLogTarget: null,
-  hiddenLogs: [],
-  confirmDeleteLog() {
-    if (this.deleteLogTarget) {
-      this.hiddenLogs.push(this.deleteLogTarget);
-      this.deleteLogTarget = null;
-    }
-  },
   handlePhotoUpload(e) {
     const f = e.target.files[0];
-    if (f) {
-      this.editForm.photo_preview = URL.createObjectURL(f);
+    if (!f) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+      alert('Format foto harus JPG, PNG, atau WEBP.');
+      e.target.value = '';
+      return;
     }
+    if (f.size > 2 * 1024 * 1024) {
+      alert('Ukuran foto maksimal 2 MB.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      this.editForm.photo_preview = ev.target.result;
+    };
+    reader.readAsDataURL(f);
   },
   saveProfile() {
     this.currentProfile.name = this.editForm.name;
@@ -56,12 +57,6 @@
       this.currentProfile.photo = this.editForm.photo_preview;
     }
     alert('Perubahan profil berhasil disimpan!');
-    activeView = 'identitas';
-  },
-  submitAddAccount() {
-    alert('Akun baru ' + this.addAccountForm.email + ' berhasil ditambahkan!');
-    this.addAccountForm.email = '';
-    this.addAccountForm.password = '';
     activeView = 'identitas';
   }
 }">
@@ -82,13 +77,6 @@
           <x-solar-arrow-left-linear class="h-4 w-4" />
           <span>Kembali</span>
         </a>
-
-        <button type="button"
-                @click="activeView = 'tambah_akun'"
-                class="btn-secondary h-10 px-4 text-xs font-semibold">
-          <x-solar-user-plus-linear class="h-4 w-4 text-primary-1" />
-          <span>Tambahkan akun</span>
-        </button>
       </div>
     </div>
 
@@ -193,16 +181,22 @@
 
         {{-- Tabel Log Aktivitas Header Biru Gelap Menggunakan Komponen Reusable <x-table> --}}
         <div class="mt-6">
-          <x-table :columns="[
-            ['label' => 'NO.', 'width' => '56px'],
-            ['label' => 'ID', 'width' => '112px'],
-            ['label' => 'DESKRIPSI'],
-            ['label' => 'ADMIN'],
-            ['label' => 'WAKTU', 'width' => '144px'],
-            ['label' => 'AKSI', 'width' => '96px'],
-          ]" minWidth="700px" headerBg="bg-secondary-1">
+          @php
+            $isMaster = auth()->user()?->isMasterAdmin() ?? false;
+            $logCols = [
+              ['label' => 'NO.', 'width' => '56px'],
+              ['label' => 'ID', 'width' => '112px'],
+              ['label' => 'DESKRIPSI'],
+              ['label' => 'ADMIN'],
+              ['label' => 'WAKTU', 'width' => '144px'],
+            ];
+            if ($isMaster) {
+              $logCols[] = ['label' => 'AKSI', 'width' => '80px'];
+            }
+          @endphp
+          <x-table :columns="$logCols" minWidth="640px" headerBg="bg-secondary-1">
             @forelse ($logs as $log)
-              <tr x-show="!hiddenLogs.includes('{{ $log['id'] }}')" class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white">
+              <tr class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white">
                 {{-- No. --}}
                 <td class="border-b border-gray-100 py-3 px-3 text-left">
                   <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black">
@@ -211,7 +205,7 @@
                 </td>
 
                 {{-- ID --}}
-                <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black">
+                <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black whitespace-nowrap">
                   {{ $log['id'] }}
                 </td>
 
@@ -221,30 +215,29 @@
                 </td>
 
                 {{-- Admin --}}
-                <td class="border-b border-gray-100 py-3 px-4 text-left uppercase tracking-tight text-black text-xs">
+                <td class="border-b border-gray-100 py-3 px-4 text-left tracking-tight text-black text-xs">
                   {{ $log['admin'] }}
                 </td>
 
                 {{-- Waktu --}}
-                <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black">
+                <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black whitespace-nowrap">
                   {{ $log['time'] }}
                 </td>
 
-                {{-- Aksi: Hapus Log --}}
-                <td class="border-b border-gray-100 py-3 px-3 text-left">
-                  <div class="flex items-center gap-1.5">
+                @if ($isMaster)
+                  <td class="border-b border-gray-100 py-3 px-3 text-center">
                     <x-action-button type="delete" label="Hapus log ini"
-                                     @click="deleteLogTarget = '{{ $log['id'] }}'" />
-                  </div>
-                </td>
+                                     @click="deleteLogTarget = {{ Js::from(['id_log' => $log['id_log'] ?? null, 'code' => $log['id']]) }}" />
+                  </td>
+                @endif
               </tr>
             @empty
               <tr>
-                <td colspan="6" class="py-12 bg-white">
+                <td colspan="{{ $isMaster ? 6 : 5 }}" class="py-12 bg-white">
                   <x-empty-state 
                     icon="solar-history-linear"
                     title="Belum Ada Riwayat Aktivitas"
-                    message="Semua aktivitas autentikasi, perubahan akun, atau pengelolaan polling Anda akan tercatat secara kronologis di sini." />
+                    message="Semua aktivitas seluruh admin akan tercatat secara terintegrasi dan kronologis di sini." />
                 </td>
               </tr>
             @endforelse
@@ -375,7 +368,7 @@
               <div>
                 <label class="block text-xs font-semibold text-black mb-1.5">Password baru</label>
                 <div class="relative">
-                  <input :type="showNewPw ? 'text' : 'password'" x-model="editForm.password"
+                  <input :type="showNewPw ? 'text' : 'password'" name="password" x-model="editForm.password"
                          placeholder="••••••••"
                          class="h-11 w-full rounded-xl border border-grey-1 bg-white px-3.5 pr-10 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none">
                   <button type="button" @click="showNewPw = !showNewPw"
@@ -390,7 +383,7 @@
               <div>
                 <label class="block text-xs font-semibold text-black mb-1.5">Konfirmasi password baru</label>
                 <div class="relative">
-                  <input :type="showConfirmPw ? 'text' : 'password'" x-model="editForm.password_confirmation"
+                  <input :type="showConfirmPw ? 'text' : 'password'" name="password_confirmation" x-model="editForm.password_confirmation"
                          placeholder="••••••••"
                          class="h-11 w-full rounded-xl border border-grey-1 bg-white px-3.5 pr-10 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none">
                   <button type="button" @click="showConfirmPw = !showConfirmPw"
@@ -433,191 +426,29 @@
   </div>
 
 
-  {{-- ============================================================
-       VIEW 3: BUAT AKUN BARU / DAFTARKAN ADMIN BARU
-       ============================================================ --}}
-  <div x-show="activeView === 'tambah_akun'" x-cloak>
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 class="mt-1 text-3xl font-bold tracking-tight text-[#082450]">Daftarkan Admin Baru</h1>
-        <p class="mt-1.5 text-xs text-grey-2">Daftarkan akun administrator baru untuk membantu mengelola sistem polling Vonic DTEDI.</p>
-      </div>
-
-      <div>
-        <button type="button"
-                @click="activeView = 'identitas'"
-                class="btn-secondary h-10 px-4 text-xs font-semibold">
-          <x-solar-arrow-left-linear class="h-4 w-4" />
-          <span>Kembali</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[330px_1fr]">
-
-      {{-- Sisi Kiri: Akun Saat Ini Card --}}
-      <div class="rounded-2xl border border-grey-1 bg-white p-6 shadow-type-1">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-bold text-black">Akun saat ini</h2>
-          <x-solar-user-linear class="h-5 w-5 text-primary-1" />
+  @if (auth()->user()?->isMasterAdmin())
+    <x-modal show="Boolean(deleteLogTarget && deleteLogTarget.id_log)" close="deleteLogTarget = null" maxWidth="sm">
+      <div class="p-6 text-center">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-danger mb-3">
+          <x-solar-trash-bin-trash-linear class="h-6 w-6" />
         </div>
-
-        <div class="mt-4 aspect-[16/10] w-full overflow-hidden rounded-xl border border-grey-1 bg-gradient-to-tr from-sky-200 to-blue-400">
-          <template x-if="currentProfile.photo">
-            <img :src="currentProfile.photo" alt="Foto Profil" class="h-full w-full object-cover">
-          </template>
-          <template x-if="!currentProfile.photo">
-            <div class="relative h-full w-full bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80');">
-            </div>
-          </template>
-        </div>
-
-        <div class="mt-4">
-          <p class="truncate text-xs font-bold text-black" x-text="currentProfile.name"></p>
-          <p class="truncate text-xs text-grey-2" x-text="currentProfile.email"></p>
-        </div>
-
-        <div class="mt-4 flex items-center gap-1.5 text-xs font-semibold text-primary-1">
-          <x-solar-check-circle-bold class="h-4 w-4 text-primary-1" />
-          <span>Admin Aktif</span>
-        </div>
-      </div>
-
-      {{-- Sisi Kanan: Form Pendaftaran Admin Baru --}}
-      <div class="rounded-2xl border border-grey-1 bg-white p-8 shadow-sm">
-        <div class="flex items-start justify-between border-b border-gray-100 pb-4">
-          <div>
-            <h2 class="text-base font-bold text-black">Form Registrasi Admin</h2>
-            <p class="mt-0.5 text-xs text-grey-2">Isi identitas dan kredensial untuk admin baru DTEDI SV UGM.</p>
-          </div>
-          <div class="flex h-9 w-9 items-center justify-center rounded-full bg-primary-3/60 text-primary-1">
-            <x-solar-user-plus-linear class="h-5 w-5" />
-          </div>
-        </div>
-
-        <form action="{{ route('admin.profil.admin.store') }}" method="POST" class="mt-6 space-y-4 max-w-xl mx-auto">
+        <h3 class="text-base font-bold text-black">Hapus Catatan Log?</h3>
+        <p class="mt-1.5 text-xs text-grey-deep leading-relaxed">
+          Catatan log <strong class="text-black" x-text="deleteLogTarget?.code"></strong> akan dihapus dari riwayat. Aksi yang sudah dilakukan di sistem tetap berlaku.
+        </p>
+        <form :action="'{{ url('admin/profil/log') }}/' + (deleteLogTarget?.id_log || '')" method="POST" data-turbo="false" class="mt-5 flex items-center justify-center gap-2 pt-2">
           @csrf
-          
-          {{-- Nama Lengkap --}}
-          <div>
-            <label class="block text-xs font-semibold text-black mb-1.5">Nama Lengkap Admin <span class="text-danger">*</span></label>
-            <div class="relative flex items-center">
-              <div class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-grey-2">
-                <x-solar-user-linear class="h-4 w-4" />
-              </div>
-              <input type="text" name="nama" required
-                     placeholder="contoh: Dr. Ir. Budi Santoso, M.Eng."
-                     class="h-11 w-full rounded-xl border border-grey-1 bg-white pl-10 pr-3.5 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none">
-            </div>
-          </div>
-
-          {{-- Email Institusi --}}
-          <div>
-            <label class="block text-xs font-semibold text-black mb-1.5">Email Resmi UGM <span class="text-danger">*</span></label>
-            <div class="relative flex items-center">
-              <div class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-grey-2">
-                <x-solar-letter-linear class="h-4 w-4" />
-              </div>
-              <input type="email" name="email" required
-                     placeholder="namaadmin@ugm.ac.id"
-                     class="h-11 w-full rounded-xl border border-grey-1 bg-white pl-10 pr-3.5 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none">
-            </div>
-            <p class="mt-1 text-[11px] text-grey-2">Wajib berakhiran @ugm.ac.id atau @mail.ugm.ac.id</p>
-          </div>
-
-          {{-- Unit Kerja --}}
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold text-black mb-1.5">Unit Kerja</label>
-              <input type="text" name="unit_kerja" value="Departemen TEDIV"
-                     class="h-11 w-full rounded-xl border border-grey-1 bg-white px-3.5 text-xs text-black shadow-xs focus:border-primary-1 focus:outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-black mb-1.5">No. Telepon / WhatsApp</label>
-              <input type="text" name="no_telp" placeholder="08123456789"
-                     class="h-11 w-full rounded-xl border border-grey-1 bg-white px-3.5 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none">
-            </div>
-          </div>
-
-          {{-- Password Baru --}}
-          <div>
-            <label class="block text-xs font-semibold text-black mb-1.5">Password Admin <span class="text-danger">*</span></label>
-            <div class="relative flex items-center">
-              <div class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-grey-2">
-                <x-solar-lock-linear class="h-4 w-4" />
-              </div>
-              <input :type="addAccountForm.showPassword ? 'text' : 'password'" name="password" required
-                     placeholder="Minimal 8 karakter"
-                     class="h-11 w-full rounded-xl border border-grey-1 bg-white pl-10 pr-10 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none">
-              <button type="button" @click="addAccountForm.showPassword = !addAccountForm.showPassword"
-                      class="absolute inset-y-0 right-3.5 flex items-center text-grey-2 hover:text-black">
-                <x-solar-eye-closed-linear x-show="!addAccountForm.showPassword" class="h-4 w-4" />
-                <x-solar-eye-linear x-show="addAccountForm.showPassword" class="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {{-- Konfirmasi Password --}}
-          <div>
-            <label class="block text-xs font-semibold text-black mb-1.5">Konfirmasi Password <span class="text-danger">*</span></label>
-            <div class="relative flex items-center">
-              <div class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-grey-2">
-                <x-solar-lock-linear class="h-4 w-4" />
-              </div>
-              <input :type="addAccountForm.showPassword ? 'text' : 'password'" name="password_confirmation" required
-                     placeholder="Ulangi password di atas"
-                     class="h-11 w-full rounded-xl border border-grey-1 bg-white pl-10 pr-3.5 text-xs text-black placeholder:text-grey-2 shadow-xs focus:border-primary-1 focus:outline-none">
-            </div>
-          </div>
-
-          {{-- Tombol Submit & Batal --}}
-          <div class="pt-4 space-y-2.5">
-            <button type="submit"
-                    class="btn-primary h-11 w-full text-xs font-semibold">
-              <x-solar-user-plus-linear class="h-4 w-4" />
-              <span>Daftarkan Akun Admin</span>
-            </button>
-
-            <button type="button"
-                    @click="activeView = 'identitas'"
-                    class="btn-secondary h-11 w-full text-sm">
-              Batal
-            </button>
-          </div>
-
-          <div class="pt-3 flex items-center justify-center gap-2 text-[11px] text-grey-2">
-            <x-solar-shield-check-linear class="h-3.5 w-3.5 text-primary-1" />
-            <span>Kredensial admin baru terenkripsi secara aman di database Vonic.</span>
-          </div>
+          @method('DELETE')
+          <button type="button" @click="deleteLogTarget = null" class="btn-secondary h-9 px-4 text-xs font-semibold">
+            Batal
+          </button>
+          <button type="submit" class="btn-danger h-9 px-5 text-xs font-semibold">
+            Ya, Hapus Log
+          </button>
         </form>
-
       </div>
-
-    </div>
-  </div>
-
-  {{-- Modal Konfirmasi Hapus Log Aktivitas --}}
-  <x-modal show="Boolean(deleteLogTarget)" close="deleteLogTarget = null" maxWidth="sm">
-    <div class="p-6 text-center">
-      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-danger mb-3">
-        <x-solar-trash-bin-trash-linear class="h-6 w-6" />
-      </div>
-      <h3 class="text-base font-bold text-black">Hapus Log Aktivitas?</h3>
-      <p class="mt-1.5 text-xs text-grey-deep leading-relaxed">
-        Apakah Anda yakin ingin menghapus catatan log <strong class="text-black" x-text="deleteLogTarget"></strong> dari tampilan riwayat?
-      </p>
-      <div class="mt-5 flex items-center justify-center gap-2 pt-2">
-        <button type="button" @click="deleteLogTarget = null"
-                class="btn-secondary h-9 px-4 text-xs font-semibold">
-          Batal
-        </button>
-        <button type="button" @click="confirmDeleteLog()"
-                class="btn-danger h-9 px-5 text-xs font-semibold">
-          Ya, Hapus
-        </button>
-      </div>
-    </div>
-  </x-modal>
+    </x-modal>
+  @endif
 
 </div>
 @endsection

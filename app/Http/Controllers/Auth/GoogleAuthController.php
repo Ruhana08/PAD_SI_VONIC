@@ -43,12 +43,19 @@ class GoogleAuthController extends Controller
                 ->with('error', 'Hanya akun email resmi UGM (@mail.ugm.ac.id) yang dapat masuk.');
         }
 
-        // Cek apakah email terdaftar di database users (pemilih resmi DTEDI)
-        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        // Cek apakah email terdaftar sebagai pemilih resmi DTEDI (role = user di menu Akun Pengguna)
+        $user = User::whereRaw('LOWER(email) = ?', [$email])
+            ->where('role', 'user')
+            ->first();
 
         if (! $user) {
             return redirect()->route('user.login')
-                ->with('error', 'Email Anda belum terdaftar sebagai pemilih DTEDI UGM. Silakan hubungi Admin.');
+                ->with('error', 'Email Anda belum terdaftar di daftar Akun Pengguna DTEDI UGM. Silakan hubungi Admin.');
+        }
+
+        if (strtolower((string) ($user->status ?? 'aktif')) === 'nonaktif') {
+            return redirect()->route('user.login')
+                ->with('error', 'Akun Anda sedang dinonaktifkan oleh Admin. Silakan hubungi Admin DTEDI UGM.');
         }
 
         // Buat Sanctum token
@@ -61,6 +68,7 @@ class GoogleAuthController extends Controller
             'email' => $user->email,
             'nip'   => $user->nip ?? null,
             'role'  => $user->role ?? 'user',
+            'foto'  => $user->foto_url,
         ]);
 
         return view('auth.google-callback', [

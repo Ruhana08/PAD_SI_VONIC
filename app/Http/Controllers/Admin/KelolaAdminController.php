@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
+use App\Models\Partisipasi;
+use App\Models\PeriodePolling;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class KelolaAdminController extends Controller
@@ -58,7 +62,7 @@ class KelolaAdminController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
-        User::create([
+        $created = User::create([
             'nama'       => trim($request->nama),
             'email'      => strtolower(trim($request->email)),
             'password'   => Hash::make($request->password),
@@ -66,6 +70,11 @@ class KelolaAdminController extends Controller
             'unit_kerja' => 'DTEDI SV UGM',
             'pekerjaan'  => 'Administrator',
         ]);
+
+        \App\Services\AdminActivityLogger::log(
+            'Tambah Admin',
+            'Mendaftarkan akun admin baru: ' . $created->nama . ' (' . $created->email . ').'
+        );
 
         return redirect()->route('admin.kelola-admin.index')
             ->with('success', 'Akun admin baru berhasil ditambahkan.');
@@ -96,6 +105,11 @@ class KelolaAdminController extends Controller
         }
         $admin->save();
 
+        \App\Services\AdminActivityLogger::log(
+            'Edit Admin',
+            'Memperbarui data akun admin: ' . $admin->nama . ' (' . $admin->email . ').'
+        );
+
         return redirect()->route('admin.kelola-admin.index')
             ->with('success', 'Data akun admin berhasil diperbarui.');
     }
@@ -109,7 +123,25 @@ class KelolaAdminController extends Controller
                 ->with('error', 'Akun Master Admin tidak dapat dihapus.');
         }
 
-        $admin->delete();
+        $deletedName = $admin->nama;
+        $deletedEmail = $admin->email;
+
+        DB::transaction(function () use ($admin) {
+            // Alihkan kepemilikan polling yang pernah dibuat ke Master Admin agar riwayat polling tetap aman
+            PeriodePolling::where('created_by', $admin->id_user)->update([
+                'created_by' => Auth::id(),
+            ]);
+
+            Notifikasi::where('id_user', $admin->id_user)->delete();
+            Partisipasi::where('id_user', $admin->id_user)->delete();
+            $admin->tokens()->delete();
+            $admin->delete();
+        });
+
+        \App\Services\AdminActivityLogger::log(
+            'Hapus Admin',
+            'Menghapus akun admin: ' . $deletedName . ' (' . $deletedEmail . ').'
+        );
 
         return redirect()->route('admin.kelola-admin.index')
             ->with('success', 'Akun admin berhasil dihapus.');

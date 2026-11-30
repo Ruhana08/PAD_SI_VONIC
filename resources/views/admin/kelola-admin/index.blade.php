@@ -65,10 +65,6 @@ function kelolaAdminPage(admins) {
   {{-- Header --}}
   <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div>
-      <div class="inline-flex items-center gap-2 rounded-full bg-primary-3/50 px-3 py-1 text-[11px] font-bold text-primary-1 mb-1.5">
-        <x-solar-shield-user-bold class="h-3.5 w-3.5" />
-        <span>Khusus Master Admin</span>
-      </div>
       <h1 class="text-2xl font-bold tracking-tight text-black">Kelola Akun Admin</h1>
       <p class="mt-0.5 text-xs text-grey-deep">Daftarkan, perbarui, atau hapus akun administrator Vonic (wajib menggunakan email @mail.ugm.ac.id).</p>
     </div>
@@ -135,16 +131,16 @@ function kelolaAdminPage(admins) {
                 <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black shadow-xs"
                       x-text="String(idx + 1).padStart(2, '0')"></span>
               </td>
-              <td class="border-b border-gray-100 py-3.5 px-4 font-semibold text-black">
+              <td class="border-b border-gray-100 py-3.5 px-4 font-semibold text-black max-w-[220px]">
                 <div class="flex items-center gap-2">
-                  <span x-text="adm.nama"></span>
-                  <span x-show="adm.is_self" x-cloak class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-grey-deep">Anda</span>
+                  <span class="truncate" x-text="adm.nama"></span>
+                  <span x-show="adm.is_self" x-cloak class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-grey-deep">Anda</span>
                 </div>
               </td>
-              <td class="border-b border-gray-100 py-3.5 px-4 text-grey-deep" x-text="adm.email"></td>
+              <td class="border-b border-gray-100 py-3.5 px-4 text-grey-deep max-w-[240px] truncate" x-text="adm.email"></td>
               <td class="border-b border-gray-100 py-3.5 px-3 text-center">
-                <span class="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap"
-                      :class="adm.is_master ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-primary-3/50 text-primary-1'"
+                <span class="inline-flex items-center rounded-[6px] px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                      :class="adm.is_master ? 'bg-secondary-1 text-white' : 'bg-primary-3 text-primary-1'"
                       x-text="adm.is_master ? 'Master Admin' : 'Admin'"></span>
               </td>
               <td class="border-b border-gray-100 py-3.5 px-4 text-center text-grey-deep" x-text="adm.created_at"></td>

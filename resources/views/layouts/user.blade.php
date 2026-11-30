@@ -4,19 +4,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="turbo-cache-control" content="no-cache">
     <title>@yield('title', 'Beranda') | Vonic</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <script src="{{ asset('vendor/alpine.min.js') }}" defer></script>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         [x-cloak] {
             display: none !important;
         }
     </style>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script src="{{ asset('vendor/alpine.min.js') }}" defer></script>
 </head>
 
 <body class="flex min-h-screen flex-col bg-gray-50 font-sans text-black antialiased">
@@ -32,8 +33,12 @@
       $uNavFoto = $uNav?->foto_url ?? '';
     @endphp
     <header id="user-navbar"
+            data-turbo-permanent
+            class="fixed left-3 right-3 sm:left-4 sm:right-4 top-3 sm:top-4 z-30 flex h-[72px] sm:h-[80px] items-center justify-between rounded-2xl bg-white px-4 sm:px-6 shadow-nav"
             x-data="{
+                ready: false,
                 scrolled: false,
+                currentPath: window.location.pathname,
                 userName: @js($uNavName),
                 userPhoto: @js($uNavFoto),
                 photoErr: false,
@@ -45,7 +50,12 @@
                 },
                 init() {
                     this.scrolled = (window.scrollY > 16);
+                    requestAnimationFrame(() => { this.ready = true; });
                     window.addEventListener('scroll', () => { this.scrolled = (window.scrollY > 16) }, { passive: true });
+                    window.addEventListener('turbo:load', () => {
+                        this.currentPath = window.location.pathname;
+                        this.scrolled = (window.scrollY > 16);
+                    });
                     // Baca nama & foto user dari localStorage jika tersedia
                     try {
                         const u = JSON.parse(localStorage.getItem('vonic_user') || '{}');
@@ -61,9 +71,12 @@
                     });
                 }
             }"
-            :class="scrolled
-              ? 'fixed inset-x-0 top-0 z-30 flex h-[72px] items-center justify-between bg-white/95 backdrop-blur-md px-4 sm:px-8 shadow-nav border-b border-gray-100 transition-all duration-300'
-              : 'fixed left-3 right-3 sm:left-4 sm:right-4 top-3 sm:top-4 z-30 flex h-[72px] sm:h-[80px] items-center justify-between rounded-2xl bg-white px-4 sm:px-6 shadow-nav transition-all duration-300'">
+            :class="[
+              ready ? 'transition-all duration-300 ease-out' : '',
+              scrolled
+                ? '!left-0 !right-0 !top-0 !rounded-none !h-[72px] !px-4 sm:!px-8 border-b border-gray-100 !bg-white/95 backdrop-blur-md'
+                : ''
+            ]">
 
       <!-- Kiri: Logo Vonic + Nav Pills -->
       <div class="flex items-center gap-3 sm:gap-6">
@@ -76,13 +89,15 @@
         <!-- Nav Pills Desktop: Beranda & Riwayat Pemilihan -->
         <nav class="hidden md:flex items-center gap-2.5">
           <a href="{{ route('home') }}"
-             class="btn-secondary h-11 px-4 text-xs font-semibold {{ request()->routeIs('home') ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : '' }}">
+             class="btn-secondary h-11 px-4 text-xs font-semibold"
+             :class="currentPath === '/home' ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : ''">
             <x-solar-home-2-linear class="h-4 w-4" />
             <span>Beranda</span>
           </a>
 
           <a href="{{ route('riwayat') }}"
-             class="btn-secondary h-11 px-4 text-xs font-semibold {{ request()->routeIs('riwayat') ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : '' }}">
+             class="btn-secondary h-11 px-4 text-xs font-semibold"
+             :class="currentPath.startsWith('/riwayat') ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : ''">
             <x-solar-folder-with-files-linear class="h-4 w-4" />
             <span>Riwayat Pemilihan</span>
           </a>
@@ -148,7 +163,7 @@
                    }
                  }
                  if (notif.link) {
-                   window.location.href = notif.link;
+                   // Cukup tandai dibaca tanpa navigasi ke halaman lain
                  }
                },
                async markAllAsRead() {

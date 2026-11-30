@@ -43,7 +43,21 @@ Route::get('/home', function () {
         ->orderBy('tanggal_mulai', 'desc')
         ->get();
 
-    $pollingAktif = $semua->firstWhere('status', 'aktif');
+    $pollingAktif = $semua->first(fn ($p) => $p->status === 'aktif' && $p->isStarted());
+    if (! $pollingAktif) {
+        $pollingAktif = $semua->filter(function ($p) {
+            if ($p->status !== 'selesai') return false;
+            $cfg = is_array($p->config) ? $p->config : [];
+            if (empty($cfg['announced_winners']) || empty($cfg['announced_at']) || !empty($cfg['force_finished'])) {
+                return false;
+            }
+            try {
+                return \Carbon\Carbon::parse($cfg['announced_at'])->addDays(7)->isFuture();
+            } catch (\Throwable $e) {
+                return false;
+            }
+        })->sortByDesc(fn ($p) => strtotime((string) ($p->config['announced_at'] ?? '')) ?: 0)->first();
+    }
     $riwayatList  = $semua->filter(fn ($p) => $p->status === 'selesai' && (bool) ($p->is_public ?? true))
         ->take(3)
         ->values();
@@ -75,6 +89,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::redirect('/', '/admin/dashboard');
 
         Route::get('/polling/aktif', [PollingAktifController::class, 'index'])->name('polling.aktif');
+        Route::get('/polling/status-check', function () {
+            $active = \App\Models\PeriodePolling::where('status', 'aktif')->first(['id_periode', 'nama_periode']);
+            $latestSelesai = \App\Models\PeriodePolling::where('status', 'selesai')->orderByDesc('id_periode')->first(['id_periode', 'status']);
+            return response()->json([
+                'active_id'      => $active?->id_periode,
+                'active_title'   => $active?->nama_periode,
+                'latest_selesai' => $latestSelesai?->id_periode,
+            ]);
+        })->name('polling.status-check');
         Route::get('/polling/detail/{id?}', [PollingAktifController::class, 'detail'])->name('polling.detail');
         Route::post('/polling/aktif/announce', [PollingAktifController::class, 'announce'])->name('polling.aktif.announce');
         Route::get('/polling/aktif/export-kaos', [PollingAktifController::class, 'exportKaos'])->name('polling.aktif.export-kaos');
@@ -88,24 +111,28 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/paket-wisata/{id}', [PollingController::class, 'destroyPaketWisata'])->name('paket-wisata.destroy');
         Route::get('/profil', [ProfilController::class, 'index'])->name('profil');
         Route::post('/profil/update', [ProfilController::class, 'updateProfile'])->name('profil.update');
-        Route::post('/profil/add-admin', [ProfilController::class, 'storeAdmin'])->name('profil.admin.store');
 
         Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
         Route::post('/akun/store', [AkunController::class, 'store'])->name('akun.store');
+        Route::put('/akun/{id}', [AkunController::class, 'update'])->name('akun.update');
         Route::post('/akun/import-csv', [AkunController::class, 'importCsv'])->name('akun.import-csv');
         Route::delete('/akun/{id}', [AkunController::class, 'destroy'])->name('akun.destroy');
 
-        // Khusus Master Admin: Kelola Akun Admin
+        // Khusus Master Admin: Kelola Akun Admin & Hapus Log Aktivitas
         Route::middleware([\App\Http\Middleware\MasterAdminMiddleware::class])->group(function () {
             Route::get('/kelola-admin', [KelolaAdminController::class, 'index'])->name('kelola-admin.index');
             Route::post('/kelola-admin', [KelolaAdminController::class, 'store'])->name('kelola-admin.store');
             Route::put('/kelola-admin/{id}', [KelolaAdminController::class, 'update'])->name('kelola-admin.update');
             Route::delete('/kelola-admin/{id}', [KelolaAdminController::class, 'destroy'])->name('kelola-admin.destroy');
+            Route::delete('/profil/log/{id}', [ProfilController::class, 'destroyLog'])->name('profil.log.destroy');
         });
         Route::get('/notifikasi', [AdminNotifikasiController::class, 'index'])->name('notifikasi');
         Route::get('/notifikasi/data', [AdminNotifikasiController::class, 'data'])->name('notifikasi.data');
         Route::post('/notifikasi/read-all', [AdminNotifikasiController::class, 'markReadAll'])->name('notifikasi.read-all');
+        Route::post('/notifikasi/bulk-delete', [AdminNotifikasiController::class, 'bulkDelete'])->name('notifikasi.bulk-delete');
+        Route::delete('/notifikasi', [AdminNotifikasiController::class, 'destroyAll'])->name('notifikasi.destroy-all');
         Route::post('/notifikasi/{id}/read', [AdminNotifikasiController::class, 'markRead'])->name('notifikasi.read');
+        Route::delete('/notifikasi/{id}', [AdminNotifikasiController::class, 'destroy'])->name('notifikasi.destroy');
         Route::view('/preview', 'admin.preview')->name('preview');
     });
 });

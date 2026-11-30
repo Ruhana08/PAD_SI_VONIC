@@ -87,6 +87,45 @@ class NotifikasiController extends Controller
         ]);
     }
 
+    public function destroy(Request $request, $id)
+    {
+        Notifikasi::where('id_notifikasi', $id)
+            ->where('id_user', $request->user()->id_user)
+            ->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notifikasi berhasil dihapus.',
+        ]);
+    }
+
+    public function bulkDelete(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        if (empty($ids)) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada notifikasi yang dipilih.'], 422);
+        }
+
+        Notifikasi::where('id_user', $request->user()->id_user)
+            ->whereIn('id_notifikasi', $ids)
+            ->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notifikasi terpilih berhasil dihapus.',
+        ]);
+    }
+
+    public function destroyAll(Request $request)
+    {
+        Notifikasi::where('id_user', $request->user()->id_user)->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Semua riwayat notifikasi berhasil dihapus.',
+        ]);
+    }
+
     /**
      * Format satu notifikasi untuk response FE.
      */

@@ -20,35 +20,6 @@ class PollingController extends Controller
 {
     public function create(Request $request)
     {
-        $wisataLibrary = PaketWisata::with('galeri')
-            ->where(function ($q) {
-                $q->where('hidden_from_library', false)->orWhereNull('hidden_from_library');
-            })
-            ->orderBy('id_paket', 'desc')
-            ->get()
-            ->map(function ($p) {
-                $benefits = [];
-                if (!empty($p->benefit)) {
-                    $benefits = array_values(array_filter(array_map('trim', explode(',', $p->benefit))));
-                }
-                return [
-                    'id'          => $p->id_paket,
-                    'name'        => $p->nama_destinasi,
-                    'label'       => $p->kategori ?? 'Wisata Lainnya',
-                    'lokasi'      => $p->lokasi ?? '',
-                    'provinsi'    => $p->provinsi ?? '',
-                    'jarak'       => $p->jarak ?? 0,
-                    'lama'        => $p->durasi_perjalanan ?? '',
-                    'biaya'       => $p->harga ?? 0,
-                    'rating'      => $p->rating ?? 4.8,
-                    'dikunjungi'  => $p->total_kunjungan ?? 0,
-                    'benefits'    => $benefits,
-                    'description' => $p->lokasi ?? '',
-                    'tags'        => [],
-                ];
-            })
-            ->values();
-
         $draftId = null;
         $draftData = null;
 
@@ -158,11 +129,11 @@ class PollingController extends Controller
                         'title'       => $draft->nama_periode ?? '',
                         'description' => $cfg['description'] ?? '',
                         'start'       => [
-                            'time' => $cfg['start_time'] ?? '08:00',
+                            'time' => $cfg['start_time'] ?? '00:00',
                             'date' => $draft->tanggal_mulai ? date('Y-m-d', strtotime($draft->tanggal_mulai)) : '',
                         ],
                         'end'         => [
-                            'time' => $cfg['end_time'] ?? '18:00',
+                            'time' => $cfg['end_time'] ?? '00:00',
                             'date' => $draft->tanggal_selesai ? date('Y-m-d', strtotime($draft->tanggal_selesai)) : '',
                         ],
                     ],
@@ -193,7 +164,7 @@ class PollingController extends Controller
             }
         }
 
-        return view('admin.polling.create', compact('wisataLibrary', 'draftId', 'draftData'));
+        return view('admin.polling.create', compact('draftId', 'draftData'));
     }
 
     public function store(Request $request)
@@ -223,6 +194,15 @@ class PollingController extends Controller
                 $data['wisata']['options'],
                 fn ($o) => trim((string) ($o['name'] ?? '')) !== ''
             ));
+            foreach ($data['wisata']['options'] as &$wOpt) {
+                if (isset($wOpt['jarak']) && $wOpt['jarak'] === '') {
+                    $wOpt['jarak'] = null;
+                }
+                if (isset($wOpt['biaya']) && $wOpt['biaya'] === '') {
+                    $wOpt['biaya'] = null;
+                }
+            }
+            unset($wOpt);
         }
         if (isset($data['kaos']['options']) && is_array($data['kaos']['options'])) {
             $data['kaos']['options'] = array_values(array_filter(
@@ -232,36 +212,149 @@ class PollingController extends Controller
         }
 
         $rules = [
-            'identity.title'      => 'required|string|max:200',
-            'identity.start.date' => 'nullable|date',
-            'identity.end.date'   => 'nullable|date|after_or_equal:identity.start.date',
+            'identity.title'       => 'required|string|max:100',
+            'identity.description' => 'nullable|string|max:300',
+            'identity.start.date'  => 'nullable|date',
+            'identity.end.date'    => 'nullable|date|after_or_equal:identity.start.date',
+            'peserta.question'     => 'nullable|string|max:150',
+            'peserta.description'  => 'nullable|string|max:250',
+            'wisata.question'      => 'nullable|string|max:150',
+            'wisata.description'   => 'nullable|string|max:250',
+            'kaos.question'        => 'nullable|string|max:150',
+            'kaos.description'     => 'nullable|string|max:250',
         ];
 
         $messages = [
-            'identity.title.required'         => 'Judul kegiatan voting wajib diisi.',
+            'identity.title.required'          => 'Judul kegiatan voting wajib diisi.',
+            'identity.title.max'               => 'Judul kegiatan maksimal 100 karakter.',
+            'identity.description.max'         => 'Deskripsi kegiatan maksimal 300 karakter.',
             'identity.end.date.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
-            'identity.start.date.required'    => 'Tanggal mulai voting wajib diisi.',
-            'identity.end.date.required'      => 'Tanggal selesai voting wajib diisi.',
-            'peserta.options.min'             => 'Minimal 1 opsi rombongan peserta wajib diisi.',
-            'wisata.options.min'              => 'Minimal 1 opsi destinasi wisata wajib diisi.',
-            'kaos.options.min'                => 'Minimal 1 opsi desain kaos wajib diisi.',
+            'identity.start.date.required'     => 'Tanggal mulai voting wajib diisi.',
+            'identity.end.date.required'       => 'Tanggal selesai voting wajib diisi.',
+            'peserta.options.min'              => 'Minimal 1 opsi rombongan peserta wajib diisi.',
+            'wisata.options.min'               => 'Minimal 1 opsi destinasi wisata wajib diisi.',
+            'kaos.options.min'                 => 'Minimal 1 opsi desain kaos wajib diisi.',
+            'kaos.sizes.required'              => 'Pilih minimal 1 ukuran kaos yang disediakan.',
+            'kaos.sizes.min'                   => 'Pilih minimal 1 ukuran kaos yang disediakan.',
         ];
 
         if ($publish) {
             $rules = array_merge($rules, [
                 'identity.start.date'      => 'required|date',
                 'identity.end.date'        => 'required|date|after_or_equal:identity.start.date',
-                'peserta.options'          => 'required|array|min:1',
+                'peserta.question'         => 'required|string|max:150',
+                'peserta.options'          => 'required|array|min:1|max:5',
+                'peserta.options.*.label'  => 'required|string|max:80',
+                'wisata.question'          => 'required|string|max:150',
                 'wisata.options'           => 'required|array|min:1',
-                'wisata.options.*.name'    => 'required|string|max:150',
+                'wisata.options.*.name'    => 'required|string|max:100',
+                'wisata.options.*.label'   => 'required|string|max:60',
+                'wisata.options.*.lokasi'  => 'required|string|max:200',
+                'wisata.options.*.provinsi'=> 'required|string|max:100',
+                'wisata.options.*.jarak'   => 'required|numeric|min:0|max:9999',
+                'wisata.options.*.lama'    => 'required|string|max:50',
+                'wisata.options.*.biaya'   => 'required|numeric|min:0|max:100000000',
+                'wisata.options.*.benefits'=> 'required|array|min:1|max:10',
+                'kaos.question'            => 'required|string|max:150',
+                'kaos.sizes'               => 'required|array|min:1',
                 'kaos.options'             => 'required|array|min:1',
-                'kaos.options.*.name'      => 'required|string|max:150',
+                'kaos.options.*.name'      => 'required|string|max:100',
+            ]);
+            $messages = array_merge($messages, [
+                'peserta.question.required'           => 'Pertanyaan Kategori 1 (Peserta) wajib diisi.',
+                'wisata.question.required'            => 'Pertanyaan Kategori 2 (Tempat Wisata) wajib diisi.',
+                'wisata.options.*.name.required'      => 'Nama destinasi wisata wajib diisi pada semua opsi.',
+                'wisata.options.*.label.required'     => 'Kategori wisata wajib dipilih pada semua opsi.',
+                'wisata.options.*.lokasi.required'    => 'Alamat tempat wisata wajib diisi pada semua opsi.',
+                'wisata.options.*.provinsi.required'  => 'Provinsi tempat wisata wajib dipilih pada semua opsi.',
+                'wisata.options.*.jarak.required'     => 'Jarak (Km) tempat wisata wajib diisi pada semua opsi.',
+                'wisata.options.*.lama.required'      => 'Durasi perjalanan wajib diisi pada semua opsi.',
+                'wisata.options.*.biaya.required'     => 'Cashback (Rp) wajib diisi pada semua opsi.',
+                'wisata.options.*.benefits.required'  => 'Minimal 1 fasilitas peserta wajib ditambahkan pada setiap opsi tempat wisata.',
+                'wisata.options.*.benefits.min'       => 'Minimal 1 fasilitas peserta wajib ditambahkan pada setiap opsi tempat wisata.',
+                'kaos.question.required'              => 'Pertanyaan Kategori 3 (Desain Kaos) wajib diisi.',
+                'kaos.options.*.name.required'        => 'Nama desain kaos wajib diisi pada semua opsi.',
             ]);
         }
 
+        $failResponse = function (string $msg, array $errs = [], int $code = 422) use ($request) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors'  => $errs ?: ['form' => [$msg]],
+                ], $code);
+            }
+            return back()->withErrors($errs ?: ['form' => $msg])->with('error', $msg);
+        };
+
         $validator = Validator::make($data, $rules, $messages);
         if ($validator->fails()) {
-            return back()->withErrors($validator)->with('error', $validator->errors()->first());
+            return $failResponse($validator->errors()->first(), $validator->errors()->toArray());
+        }
+
+        // Validasi ukuran file foto maksimal 2 MB (2048 KB) dan format JPG/JPEG/PNG/WEBP
+        foreach ($request->allFiles() as $fieldKey => $fileItem) {
+            $labelLokasi = 'Foto';
+            if ($fieldKey === 'kaos_chart_image') {
+                $labelLokasi = 'Gambar Size Chart';
+            } elseif (str_starts_with($fieldKey, 'wisata_image_')) {
+                $labelLokasi = 'Foto Tempat Wisata';
+            } elseif (str_starts_with($fieldKey, 'kaos_image_')) {
+                $labelLokasi = 'Foto Desain Kaos';
+            }
+
+            $files = is_array($fileItem) ? $fileItem : [$fileItem];
+            foreach ($files as $uploadedFile) {
+                if (! $uploadedFile) continue;
+                $fileName = $uploadedFile->getClientOriginalName();
+                if ($uploadedFile->getSize() > 2 * 1024 * 1024) {
+                    $msg = "{$labelLokasi} (\"{$fileName}\") melebihi batas maksimal 2 MB.";
+                    return $failResponse($msg, [$fieldKey => [$msg]]);
+                }
+                if (!in_array(strtolower($uploadedFile->getClientOriginalExtension()), ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    $msg = "{$labelLokasi} (\"{$fileName}\"): Format foto wajib JPG, JPEG, PNG, atau WEBP.";
+                    return $failResponse($msg, [$fieldKey => [$msg]]);
+                }
+            }
+        }
+
+        // Validasi kelengkapan foto wajib saat publish
+        if ($publish) {
+            $hasChartImg = $request->hasFile('kaos_chart_image') || !empty($data['kaos']['chart_image']);
+            if (!$hasChartImg) {
+                return $failResponse('Gambar panduan ukuran (Size Chart) wajib diunggah.', ['kaos_chart_image' => ['Gambar panduan ukuran (Size Chart) wajib diunggah.']]);
+            }
+
+            foreach ($data['wisata']['options'] ?? [] as $idx => $w) {
+                $uid = $w['uid'] ?? '';
+                $hasPhoto = !empty($w['existing_foto']) || !empty($w['existing_photos']);
+                for ($f = 0; $f < 3; $f++) {
+                    if ($request->hasFile('wisata_image_' . $uid . '_' . $f)) {
+                        $hasPhoto = true;
+                        break;
+                    }
+                }
+                if (!$hasPhoto) {
+                    $msg = 'Destinasi wisata "' . ($w['name'] ?? ('#' . ($idx + 1))) . '" wajib memiliki minimal 1 foto.';
+                    return $failResponse($msg, ['wisata' => [$msg]]);
+                }
+            }
+
+            foreach ($data['kaos']['options'] ?? [] as $idx => $k) {
+                $uid = $k['uid'] ?? '';
+                $hasPhoto = !empty($k['existing_foto']) || !empty($k['existing_photos']) || $request->hasFile('kaos_image_' . $uid);
+                for ($f = 0; $f < 3; $f++) {
+                    if ($request->hasFile('kaos_image_' . $uid . '_' . $f)) {
+                        $hasPhoto = true;
+                        break;
+                    }
+                }
+                if (!$hasPhoto) {
+                    $msg = 'Desain kaos "' . ($k['name'] ?? ('#' . ($idx + 1))) . '" wajib memiliki minimal 1 foto.';
+                    return $failResponse($msg, ['kaos' => [$msg]]);
+                }
+            }
         }
 
         // Validasi gabungan tanggal & jam (waktu selesai tidak boleh lebih awal/sama dengan waktu mulai)
@@ -274,25 +367,43 @@ class PollingController extends Controller
             try {
                 $startDt = Carbon::parse($startDate . ' ' . $startTime);
                 $endDt   = Carbon::parse($endDate . ' ' . $endTime);
+                if ($publish) {
+                    $now = now();
+                    if ($startDt->lte($now)) {
+                        $errMsg = 'Waktu mulai polling (' . $startDt->format('d/m/Y H:i') . ' WIB) sudah terlewat atau sama dengan waktu saat polling diposting.';
+                        return $failResponse($errMsg, ['identity.start.date' => [$errMsg]]);
+                    }
+                    if ($endDt->lte($now)) {
+                        $errMsg = 'Waktu selesai polling (' . $endDt->format('d/m/Y H:i') . ' WIB) sudah terlewat atau sama dengan waktu saat polling diposting.';
+                        return $failResponse($errMsg, ['identity.end.date' => [$errMsg]]);
+                    }
+                }
                 if ($endDt->lte($startDt)) {
-                    $errMsg = 'Waktu selesai polling tidak boleh lebih awal atau sama dengan waktu mulai polling.';
-                    return back()->withErrors(['identity.end.date' => $errMsg])->with('error', $errMsg);
+                    $errMsg = 'Waktu selesai polling harus lebih lambat dari waktu mulai polling.';
+                    return $failResponse($errMsg, ['identity.end.date' => [$errMsg]]);
                 }
             } catch (\Exception $e) {
                 $errMsg = 'Format tanggal atau waktu polling tidak valid.';
-                return back()->withErrors(['identity.end.date' => $errMsg])->with('error', $errMsg);
+                return $failResponse($errMsg, ['identity.end.date' => [$errMsg]]);
             }
         }
 
         $status = $publish ? 'aktif' : 'draft';
 
-        // Jika dipublish sebagai 'aktif', nonaktifkan polling aktif sebelumnya agar hanya ada 1 polling aktif
+        $publishLock = null;
         if ($publish) {
-            PeriodePolling::where('status', 'aktif')->update(['status' => 'selesai']);
+            $publishLock = \Illuminate\Support\Facades\Cache::lock('vonic_polling_publish_lock', 5);
+            if (! $publishLock->get()) {
+                return $failResponse('Proses publikasi polling sedang dilakukan oleh admin lain. Silakan coba lagi.', [], 409);
+            }
         }
 
-        DB::beginTransaction();
         try {
+            DB::beginTransaction();
+            if ($publish && PeriodePolling::where('status', 'aktif')->lockForUpdate()->exists()) {
+                DB::rollBack();
+                return $failResponse('Gagal memposting: Sudah ada polling aktif yang sedang berjalan atau baru saja diposting oleh admin lain.', [], 409);
+            }
             $chartImagePath = $data['kaos']['chart_image'] ?? null;
             if ($request->hasFile('kaos_chart_image')) {
                 $chartImagePath = $request->file('kaos_chart_image')->store('polling/kaos', 'public');
@@ -439,10 +550,19 @@ class PollingController extends Controller
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menyimpan polling: ' . $e->getMessage());
+            return $failResponse('Gagal menyimpan polling: ' . $e->getMessage(), [], 500);
+        } finally {
+            if ($publishLock) {
+                $publishLock->release();
+            }
         }
 
         if ($publish) {
+            \App\Services\AdminActivityLogger::log(
+                'Post Polling',
+                'Mempublikasikan polling aktif "' . $periode->nama_periode . '".'
+            );
+
             $users = \App\Models\User::where('role', 'user')->get();
             foreach ($users as $u) {
                 \App\Models\Notifikasi::kirim(
@@ -453,12 +573,27 @@ class PollingController extends Controller
                 );
             }
 
-            return redirect()->route('admin.polling.aktif')
-                ->with('success', 'Polling baru berhasil diposting dan langsung aktif untuk seluruh user!');
+            $successMsg = 'Polling baru berhasil diposting dan langsung aktif untuk seluruh user!';
+            if ($request->expectsJson() || $request->ajax()) {
+                session()->flash('success', $successMsg);
+                return response()->json(['success' => true, 'redirect' => route('admin.polling.aktif')]);
+            }
+
+            return redirect()->route('admin.polling.aktif')->with('success', $successMsg);
         }
 
-        return redirect()->route('admin.polling.arsip')
-            ->with('success', 'Draft polling berhasil disimpan!');
+        \App\Services\AdminActivityLogger::log(
+            'Simpan Draft Polling',
+            'Menyimpan draft polling "' . $periode->nama_periode . '".'
+        );
+
+        $draftMsg = 'Draft polling berhasil disimpan!';
+        if ($request->expectsJson() || $request->ajax()) {
+            session()->flash('success', $draftMsg);
+            return response()->json(['success' => true, 'redirect' => route('admin.polling.arsip')]);
+        }
+
+        return redirect()->route('admin.polling.arsip')->with('success', $draftMsg);
     }
 
     public function destroyPaketWisata($id)

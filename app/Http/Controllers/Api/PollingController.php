@@ -128,6 +128,15 @@ class PollingController extends Controller
 
     public function vote(Request $request, $id)
     {
+        $authUser = auth('sanctum')->user() ?? $request->user();
+        if ($authUser && strtolower((string) ($authUser->status ?? 'aktif')) === 'nonaktif') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun Anda sedang dinonaktifkan sehingga tidak dapat memberikan suara.',
+                'data' => null
+            ], 403);
+        }
+
         // Mendukung payload ganda (items_kaos / ukuran / fallback id_ukuran tunggal)
         if ($request->has('items_kaos') && !$request->has('ukuran')) {
             $request->merge(['ukuran' => $request->items_kaos]);
@@ -194,21 +203,22 @@ class PollingController extends Controller
         $cfg = is_array($periode->config) ? $periode->config : [];
         $startTime = $cfg['start_time'] ?? '00:00';
         $endTime   = $cfg['end_time'] ?? '23:59';
-        $startAt   = \Carbon\Carbon::parse($periode->tanggal_mulai . ' ' . $startTime);
-        $endAt     = \Carbon\Carbon::parse($periode->tanggal_selesai . ' ' . $endTime);
+        $nowWib    = now('Asia/Jakarta');
+        $startAt   = \Carbon\Carbon::parse($periode->tanggal_mulai . ' ' . $startTime, 'Asia/Jakarta');
+        $endAt     = \Carbon\Carbon::parse($periode->tanggal_selesai . ' ' . $endTime, 'Asia/Jakarta');
         if (strlen((string) $endTime) === 5) {
             $endAt->endOfMinute();
         }
 
-        if (now()->lt($startAt)) {
+        if ($nowWib->lt($startAt)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Polling belum dimulai.',
+                'message' => 'Polling belum dimulai. Akan dibuka pada ' . $startAt->format('d/m/Y H:i') . ' WIB.',
                 'data' => null
             ], 422);
         }
 
-        if (now()->gt($endAt)) {
+        if ($nowWib->gt($endAt)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Polling sudah berakhir.',
@@ -233,9 +243,8 @@ class PollingController extends Controller
             'id_periode'       => $id,
             'id_paket'         => $request->id_paket,
             'id_kaos'          => $request->id_kaos,
-            'id_ukuran'        => $resolvedUkuran[0]['id_ukuran'],
             'pilihan_kelompok' => $request->input('pilihan_kelompok') ?: null,
-            'waktu_submit'     => now(),
+            'waktu_submit'     => now('Asia/Jakarta'),
         ]);
 
         foreach ($resolvedUkuran as $item) {
@@ -275,13 +284,50 @@ class PollingController extends Controller
     {
         $riwayat = \App\Models\Partisipasi::with([
             'periodePolling',
-            'paketWisata',
-            'desainKaos',
-            'detailUkuran.ukuranKaos'
+            'paketWisata.galeri',
+            'desainKaos.galeri',
+            'detailUkuran.ukuranKaos',
+            'ukuranKaos',
         ])
             ->where('id_user', $request->user()->id_user)
             ->orderBy('waktu_submit', 'desc')
             ->get();
+
+        $normalizeFotoUrl = function ($model) {
+            if (!$model) return null;
+            $raw = null;
+            if ($model->relationLoaded('galeri') && $model->galeri->isNotEmpty()) {
+                $first = $model->galeri->first();
+                $raw = $first->url_foto ?? $first->foto ?? null;
+            }
+            if (!$raw && !empty($model->foto)) {
+                $f = $model->foto;
+                if (is_array($f)) {
+                    $raw = $f[0] ?? null;
+                } elseif (is_string($f) && str_starts_with(trim($f), '[')) {
+                    $decoded = json_decode($f, true);
+                    if (is_array($decoded)) $raw = $decoded[0] ?? null;
+                } else {
+                    $raw = $f;
+                }
+            }
+            if (!$raw || !is_string($raw)) return null;
+            $raw = trim($raw);
+            if ($raw === '') return null;
+            if (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://') || str_starts_with($raw, '/') || str_starts_with($raw, 'data:')) {
+                return $raw;
+            }
+            return url('storage/' . ltrim($raw, '/'));
+        };
+
+        $riwayat->each(function ($item) use ($normalizeFotoUrl) {
+            if ($item->paketWisata) {
+                $item->paketWisata->setAttribute('foto_url', $normalizeFotoUrl($item->paketWisata));
+            }
+            if ($item->desainKaos) {
+                $item->desainKaos->setAttribute('foto_url', $normalizeFotoUrl($item->desainKaos));
+            }
+        });
 
         return response()->json([
             'success' => true,

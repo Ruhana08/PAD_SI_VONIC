@@ -155,7 +155,9 @@ function riwayatPageApp() {
                 return `${dd}/${mm}/${yy}`;
             };
 
-            if (votes.length === 0) {
+            const announced = poll.config && poll.config.announced_winners ? poll.config.announced_winners : null;
+
+            if (!announced && votes.length === 0) {
                 this.activeHistoryItem = {
                     title: poll.nama_periode,
                     start: formatShortDate(poll.tanggal_mulai),
@@ -177,7 +179,9 @@ function riwayatPageApp() {
             const kelompokCounts = countBy('pilihan_kelompok');
             const topKelompokEntry = Object.entries(kelompokCounts).sort((a, b) => b[1] - a[1])[0];
             let pesertaLabel = 'Belum ada suara';
-            if (topKelompokEntry) {
+            if (announced && announced.peserta) {
+                pesertaLabel = announced.peserta;
+            } else if (topKelompokEntry) {
                 const rawKey = topKelompokEntry[0];
                 if (rawKey === 'dipisah') pesertaLabel = 'Dosen dan tendik dipisah';
                 else if (rawKey === 'digabung') pesertaLabel = 'Dosen dan tendik digabung';
@@ -186,11 +190,19 @@ function riwayatPageApp() {
 
             const wisataCounts = countBy('id_paket');
             const wisataList = Array.isArray(poll.paket_wisata) ? poll.paket_wisata : [];
-            const wisataUtama = wisataList.slice().sort((a, b) => (wisataCounts[b.id_paket] || 0) - (wisataCounts[a.id_paket] || 0))[0] || null;
+            const wisataUtama = (announced && announced.id_paket
+                ? wisataList.find(w => String(w.id_paket) === String(announced.id_paket))
+                : null)
+                || wisataList.slice().sort((a, b) => (wisataCounts[b.id_paket] || 0) - (wisataCounts[a.id_paket] || 0))[0]
+                || null;
 
             const kaosCounts = countBy('id_kaos');
             const kaosList = Array.isArray(poll.desain_kaos) ? poll.desain_kaos : [];
-            const kaosUtama = kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0] || null;
+            const kaosUtama = (announced && announced.id_kaos
+                ? kaosList.find(k => String(k.id_kaos) === String(announced.id_kaos))
+                : null)
+                || kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0]
+                || null;
 
             const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
             const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];

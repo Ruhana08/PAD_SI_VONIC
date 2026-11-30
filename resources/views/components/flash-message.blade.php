@@ -4,10 +4,10 @@
 ])
 
 @php
-  $flashMessage = $message ?? session('success') ?? session('status') ?? session('error') ?? session('warning') ?? session('info');
+  $flashMessage = $message ?? session('success') ?? session('status') ?? session('error') ?? session('warning') ?? session('info') ?? ($errors->any() ? $errors->first() : null);
   $flashType = $message ? $type : (
     session('success') || session('status') ? 'success' : (
-      session('error') ? 'error' : (
+      session('error') || $errors->any() ? 'error' : (
         session('warning') ? 'warning' : 'info'
       )
     )
@@ -66,6 +66,7 @@
        x-transition:leave="transition ease-in duration-150"
        x-transition:leave-start="opacity-100"
        x-transition:leave-end="opacity-0"
+       data-turbo-temporary
        class="fixed top-6 right-6 z-50 max-w-sm w-full rounded-[10px] border {{ $styles['border'] }} {{ $styles['bg'] }} p-4 shadow-toast"
        role="alert">
 

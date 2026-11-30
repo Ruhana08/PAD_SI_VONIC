@@ -2,6 +2,7 @@
   'show',
   'close' => 'modalMode = null',
   'maxWidth' => '820px',
+  'overflow' => 'overflow-hidden',
 ])
 
 @php
@@ -33,7 +34,7 @@
      style="position: fixed; inset: 0px; width: 100vw; height: 100vh; background-color: rgba(0, 0, 0, 0.35); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);">
 
   {{-- Modal Card: constrained width, shadow-type-2, rounded --}}
-  <div class="w-full {{ $maxWidthClass }} rounded-2xl bg-white overflow-hidden"
+  <div class="w-full {{ $maxWidthClass }} rounded-2xl bg-white {{ $overflow }}"
        style="box-shadow: var(--shadow-type-2, 0 4px 27.7px 0 rgba(0,0,0,.04), 0 46px 18px 0 rgba(0,0,0,.01), 0 26px 15px 0 rgba(0,0,0,.05), 0 11px 11px 0 rgba(0,0,0,.09), 0 3px 6px 0 rgba(0,0,0,.10));">
     {{ $slot }}
   </div>

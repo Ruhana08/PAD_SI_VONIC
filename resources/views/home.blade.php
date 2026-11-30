@@ -29,7 +29,9 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 return `${dd}/${mm}/${yy}`;
             };
 
-            if (votes.length === 0) {
+            const announced = poll.config && poll.config.announced_winners ? poll.config.announced_winners : null;
+
+            if (!announced && votes.length === 0) {
                 this.activeHistoryItem = {
                     title: poll.nama_periode,
                     start: formatShortDate(poll.tanggal_mulai),
@@ -48,11 +50,13 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 return acc;
             }, {});
 
-            // 1. Pemenang Kategori 1 (Peserta) - Dinamis sesuai input form
+            // 1. Pemenang Kategori 1 (Peserta) - Prioritas hasil resmi yang diumumkan admin
             const kelompokCounts = countBy('pilihan_kelompok');
             const topKelompokEntry = Object.entries(kelompokCounts).sort((a, b) => b[1] - a[1])[0];
             let pesertaLabel = 'Belum ada suara';
-            if (topKelompokEntry) {
+            if (announced && announced.peserta) {
+                pesertaLabel = announced.peserta;
+            } else if (topKelompokEntry) {
                 const rawKey = topKelompokEntry[0];
                 if (rawKey === 'dipisah') pesertaLabel = 'Dosen dan tendik dipisah';
                 else if (rawKey === 'digabung') pesertaLabel = 'Dosen dan tendik digabung';
@@ -62,12 +66,20 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
             // 2. Pemenang Paket Wisata
             const wisataCounts = countBy('id_paket');
             const wisataList = Array.isArray(poll.paket_wisata) ? poll.paket_wisata : [];
-            const wisataUtama = wisataList.slice().sort((a, b) => (wisataCounts[b.id_paket] || 0) - (wisataCounts[a.id_paket] || 0))[0] || null;
+            const wisataUtama = (announced && announced.id_paket
+                ? wisataList.find(w => String(w.id_paket) === String(announced.id_paket))
+                : null)
+                || wisataList.slice().sort((a, b) => (wisataCounts[b.id_paket] || 0) - (wisataCounts[a.id_paket] || 0))[0]
+                || null;
 
             // 3. Pemenang Desain Kaos
             const kaosCounts = countBy('id_kaos');
             const kaosList = Array.isArray(poll.desain_kaos) ? poll.desain_kaos : [];
-            const kaosUtama = kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0] || null;
+            const kaosUtama = (announced && announced.id_kaos
+                ? kaosList.find(k => String(k.id_kaos) === String(announced.id_kaos))
+                : null)
+                || kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0]
+                || null;
 
             const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
             const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
@@ -108,9 +120,47 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
             this.showResultModal = true;
         },
 
+        async syncPollingState() {
+            try {
+                const res = await fetch('/api/polling', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                if (!res.ok) return;
+                const json = await res.json();
+                const semua = json.data ?? [];
+                const latestAktif = semua.find(p => {
+                    if (p.status !== 'aktif') return false;
+                    if (p.tanggal_mulai) {
+                        const startT = (p.config && p.config.start_time) ? String(p.config.start_time).slice(0, 5) : '00:00';
+                        const startMs = new Date(p.tanggal_mulai + 'T' + startT + ':00+07:00').getTime();
+                        if (!isNaN(startMs) && Date.now() < startMs) return false;
+                    }
+                    return true;
+                }) ?? null;
+                let displayPoll = latestAktif;
+                if (!displayPoll) {
+                    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+                    const nowMs = Date.now();
+                    displayPoll = semua
+                        .filter(p => p.status === 'selesai' && p.config?.announced_winners && p.config?.announced_at && !p.config?.force_finished)
+                        .filter(p => {
+                            const annMs = new Date(String(p.config.announced_at).replace(' ', 'T') + '+07:00').getTime();
+                            return !isNaN(annMs) && nowMs < (annMs + sevenDaysMs);
+                        })
+                        .sort((a, b) => new Date(String(b.config.announced_at).replace(' ', 'T') + '+07:00') - new Date(String(a.config.announced_at).replace(' ', 'T') + '+07:00'))[0] ?? null;
+                }
+                this.pollingAktif = displayPoll;
+                if (this.countdownInterval) clearInterval(this.countdownInterval);
+                if (displayPoll && displayPoll.status === 'aktif') {
+                    this.startCountdown(this.pollingAktif.tanggal_selesai, this.pollingAktif.config?.end_time);
+                } else {
+                    this.countdown = displayPoll ? 'Selesai' : '--:--:--';
+                }
+                this.riwayatList = semua.filter(p => p.status === 'selesai' && Boolean(p.is_public ?? true)).slice(0, 3);
+            } catch (e) {}
+        },
+
         async init() {
             // Langsung jalankan countdown secara instan dari SSR data jika ada (tanpa menunggu axios)
-            if (this.pollingAktif && this.pollingAktif.tanggal_selesai) {
+            if (this.pollingAktif && this.pollingAktif.status === 'aktif' && this.pollingAktif.tanggal_selesai) {
                 this.startCountdown(this.pollingAktif.tanggal_selesai, this.pollingAktif.config?.end_time);
             }
 
@@ -119,44 +169,33 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 ? { 'Accept': 'application/json', 'Authorization': 'Bearer ' + token }
                 : { 'Accept': 'application/json' };
 
-            // Fetch polling aktif untuk background sync / refresh
-            try {
-                const res = await fetch('/api/polling', { headers: { 'Accept': 'application/json' } });
-                if (res.ok) {
-                    const json = await res.json();
-                    const semua = json.data ?? [];
-                    const latestAktif = semua.find(p => p.status === 'aktif') ?? null;
-                    if (latestAktif) {
-                        this.pollingAktif = latestAktif;
-                        if (this.countdownInterval) clearInterval(this.countdownInterval);
-                        this.startCountdown(this.pollingAktif.tanggal_selesai, this.pollingAktif.config?.end_time);
-                    }
-                    const latestRiwayat = semua.filter(p => p.status === 'selesai' && Boolean(p.is_public ?? true)).slice(0, 3);
-                    this.riwayatList = latestRiwayat;
-                }
+            await this.syncPollingState();
 
-                // Cek apakah sudah vote (hanya kalau ada token)
-                if (token && this.pollingAktif) {
-                    try {
-                        const riwRes = await fetch('/api/riwayat-voting', { headers });
-                        if (riwRes.ok) {
-                            const riwJson = await riwRes.json();
-                            const riwayat = riwJson.data ?? [];
-                            this.sudahVote = riwayat.some(r => String(r.id_periode) === String(this.pollingAktif.id_periode));
-                        }
-                    } catch(e) {}
-                }
-            } catch(e) {
-                console.error('Gagal sinkronisasi polling background:', e.message);
-            } finally {
-                this.loading = false;
-                this.loadingRiwayat = false;
+            setInterval(() => {
+                if (!document.hidden) this.syncPollingState();
+            }, 8000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) this.syncPollingState();
+            });
+
+            // Cek apakah sudah vote (hanya kalau ada token)
+            if (token && this.pollingAktif) {
+                try {
+                    const riwRes = await fetch('/api/riwayat-voting', { headers });
+                    if (riwRes.ok) {
+                        const riwJson = await riwRes.json();
+                        const riwayat = riwJson.data ?? [];
+                        this.sudahVote = riwayat.some(r => String(r.id_periode) === String(this.pollingAktif.id_periode));
+                    }
+                } catch(e) {}
             }
+            this.loading = false;
+            this.loadingRiwayat = false;
         },
 
         startCountdown(tanggalSelesai, endTime = '23:59') {
             const safeTime = (endTime && /^\d{2}:\d{2}/.test(endTime)) ? endTime.slice(0, 5) : '23:59';
-            const target = new Date(tanggalSelesai + 'T' + safeTime + ':00');
+            const target = new Date(tanggalSelesai + 'T' + safeTime + ':00+07:00');
             const update = () => {
                 const diff = target - new Date();
                 if (isNaN(diff) || diff <= 0) {
@@ -198,9 +237,10 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
     <div>
         <div class="flex flex-col items-stretch gap-[46px] lg:flex-row lg:justify-between">
 
-            <!-- Kolom Kiri: Polling Aktif -->
+            <!-- Kolom Kiri: Polling Aktif / Hasil Voting -->
             <div class="flex w-full flex-col lg:w-3/5">
-                <h2 class="mb-4 text-xl font-bold tracking-tight text-primary-1">Polling Aktif</h2>
+                <h2 class="mb-4 text-xl font-bold tracking-tight text-primary-1"
+                    x-text="(pollingAktif && (pollingAktif.status !== 'aktif' || countdown === 'Selesai')) ? 'Hasil Voting' : 'Polling Aktif'">Polling Aktif</h2>
 
                 <!-- Loading Skeleton -->
                 <div x-show="loading" class="flex h-[420px] animate-pulse flex-col justify-between rounded-2xl border-2 border-grey-1 bg-white p-6 shadow-type-1">
@@ -219,31 +259,42 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                     <div class="h-12 rounded-xl bg-gray-200"></div>
                 </div>
 
-                <!-- Card Polling Aktif (State 1: Belum Vote, State 2: Sudah Vote, State 4: Hasil Tersedia) -->
+                <!-- Card Polling Aktif (State 1: Belum Vote, State 2: Sudah Vote, State 4: Sedang Diproses, State 5: Hasil Diumumkan 7 Hari) -->
                 <x-card variant="hero-polling" x-show="!loading && pollingAktif" class="flex min-h-[420px] lg:h-[420px] flex-col justify-between gap-4">
                         <!-- 1. Header Card: Judul Biru & Countdown / Pill Hasil Tersedia -->
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                             <div>
                                 <h3 class="text-xl sm:text-2xl font-bold tracking-tight text-primary-1" x-text="pollingAktif.nama_periode"></h3>
                             </div>
-                            <!-- Countdown Pill (Aktif) -->
+                            <!-- Countdown Pill (Aktif & belum habis waktu) -->
                             <div x-show="countdown !== 'Selesai' && pollingAktif.status === 'aktif'"
                                  class="inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-danger px-4 py-2 text-sm sm:text-base font-bold text-white shadow-xs tracking-wider">
                                 <x-solar-clock-circle-linear class="h-5 w-5" />
                                 <span x-text="countdown"></span>
                             </div>
-                            <!-- Pill Hasil Tersedia (Selesai) -->
-                            <span x-show="countdown === 'Selesai' || pollingAktif.status !== 'aktif'" x-cloak
+                            <!-- Pill Hasil Tersedia (Sudah di-Announce) -->
+                            <span x-show="pollingAktif.status !== 'aktif'" x-cloak
                                   class="inline-flex w-fit shrink-0 items-center rounded-full bg-primary-3 px-4 py-1.5 text-xs font-semibold text-primary-1">
                                 Hasil tersedia
                             </span>
                         </div>
 
                         <!-- 2. Alert Status Kondisional -->
-                        <!-- Kondisi A: Sudah Selesai / Hasil Diumumkan -->
-                        <div x-show="countdown === 'Selesai' || pollingAktif.status !== 'aktif'" x-cloak
+                        <!-- Kondisi A0: Sudah di-Announce (tampil 7 hari) -->
+                        <div x-show="pollingAktif.status !== 'aktif'" x-cloak
                              class="rounded-xl bg-primary-3 p-3.5 text-xs font-medium leading-relaxed text-secondary-1">
                             Hasil polling telah diumumkan. Tekan tombol "Lihat Hasil Voting" untuk melihat hasilnya.
+                        </div>
+                        <!-- Kondisi A: Waktu selesai habis tapi belum di-Announce / belum di-Force-Finish (Sedang diproses) -->
+                        <div x-show="countdown === 'Selesai' && pollingAktif.status === 'aktif'" x-cloak
+                             class="flex items-center gap-3 rounded-xl bg-primary-3/60 px-4 py-3.5 text-xs font-medium leading-relaxed text-black">
+                            <svg class="h-6 w-6 shrink-0 text-secondary-1 animate-spin" style="animation-duration: 3s;" viewBox="0 0 24 24" fill="none">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" opacity="0.65" />
+                            </svg>
+                            <div>
+                                <p class="font-semibold text-black">Hasil voting sedang diproses.</p>
+                                <p class="text-grey-deep" x-text="'Nantikan pengumuman hasil voting ' + pollingAktif.nama_periode + '.'"></p>
+                            </div>
                         </div>
                         <!-- Kondisi B: Aktif & Sudah Vote -->
                         <div x-show="countdown !== 'Selesai' && pollingAktif.status === 'aktif' && sudahVote" x-cloak
@@ -256,7 +307,7 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                             Anda belum mengikuti polling ini. Segera tekan tombol "Ikuti Voting" untuk memberikan suara Anda.
                         </div>
 
-                        <!-- 3. Tiga Metric Box (Periode, Partisipan, Status) -->
+                        <!-- 3. Tiga Metric Box (Periode, Partisipan/Suara Masuk, Status) -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                             <!-- Periode -->
                             <x-card variant="info-box" class="flex min-h-[84px] sm:h-[102px] flex-col justify-center gap-2 px-4 py-3">
@@ -268,11 +319,11 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                                    x-text="formatDateRange(pollingAktif.tanggal_mulai, pollingAktif.tanggal_selesai)"></p>
                             </x-card>
 
-                            <!-- Partisipan -->
+                            <!-- Partisipan / Suara Masuk -->
                             <x-card variant="info-box" class="flex min-h-[84px] sm:h-[102px] flex-col justify-center gap-2 px-4 py-3">
                                 <div class="flex items-center gap-1.5 text-xs font-semibold text-primary-1">
                                     <x-solar-users-group-two-rounded-linear class="h-4 w-4 shrink-0 text-primary-1" />
-                                    <span>Partisipan</span>
+                                    <span x-text="(pollingAktif.status === 'aktif' && countdown === 'Selesai') ? 'Suara Masuk' : 'Partisipan'">Partisipan</span>
                                 </div>
                                 <p class="text-sm font-bold text-black" x-text="pollingAktif.partisipan_count ?? (pollingAktif.partisipasi ? pollingAktif.partisipasi.length : '—')"></p>
                             </x-card>
@@ -284,20 +335,35 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                                     <span>Status</span>
                                 </div>
                                 <p class="text-xs font-bold text-black truncate"
-                                   x-text="(countdown === 'Selesai' || pollingAktif.status !== 'aktif') ? 'Hasil diumumkan' : (sudahVote ? 'Sudah mengikuti' : 'Belum mengikuti')"></p>
+                                   x-text="pollingAktif.status !== 'aktif' ? 'Hasil diumumkan' : (countdown === 'Selesai' ? 'Sedang diproses' : (sudahVote ? 'Sudah mengikuti' : 'Belum mengikuti'))"></p>
                             </x-card>
                         </div>
 
                         <!-- 4. Area Aksi Bawah Kondisional -->
                         <div>
-                            <!-- Kondisi A: Hasil Diumumkan -->
+                            <!-- Kondisi A0: Sudah di-Announce (tampil 7 hari) -->
                             <button type="button"
-                                    x-show="countdown === 'Selesai' || pollingAktif.status !== 'aktif'" x-cloak
+                                    x-show="pollingAktif.status !== 'aktif'" x-cloak
                                     @click="lihatHasil(pollingAktif)"
-                                    class="btn-gradient w-full px-8 py-3.5 text-sm">
+                                    class="btn-gradient w-full px-8 py-3.5 text-sm cursor-pointer">
                                 <x-solar-arrow-right-linear class="h-4 w-4" />
                                 <span>Lihat Hasil Voting</span>
                             </button>
+
+                            <!-- Kondisi A: Sedang diproses setelah waktu habis -->
+                            <div x-show="countdown === 'Selesai' && pollingAktif.status === 'aktif'" x-cloak
+                                 class="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold"
+                                 :class="sudahVote ? 'text-success' : 'text-grey-deep'">
+                                <template x-if="sudahVote">
+                                    <span class="inline-flex items-center gap-2">
+                                        <x-solar-check-circle-linear class="h-5 w-5 shrink-0" />
+                                        <span>Anda sudah memberikan suara</span>
+                                    </span>
+                                </template>
+                                <template x-if="!sudahVote">
+                                    <span>Batas waktu pemungutan suara telah berakhir</span>
+                                </template>
+                            </div>
 
                             <!-- Kondisi B: Aktif & Sudah Vote -->
                             <div x-show="countdown !== 'Selesai' && pollingAktif.status === 'aktif' && sudahVote" x-cloak

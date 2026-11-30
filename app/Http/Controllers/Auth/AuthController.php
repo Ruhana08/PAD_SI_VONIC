@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -154,8 +153,7 @@ class AuthController extends Controller
             ],
             function (User $user, string $password) {
                 $user->forceFill([
-                    'password'       => Hash::make($password),
-                    'remember_token' => Str::random(60),
+                    'password' => Hash::make($password),
                 ])->save();
             }
         );
