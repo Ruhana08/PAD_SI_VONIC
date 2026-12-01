@@ -85,7 +85,7 @@
       {{-- Kolom Kiri: Profil Saya Card & Sesi Akun --}}
       <div class="space-y-5">
         {{-- Card Profil Saya --}}
-        <div class="rounded-2xl border border-grey-1 bg-white p-6 shadow-type-1">
+        <div class="card-panel p-6">
           <div class="flex items-center justify-between">
             <h2 class="text-base font-bold text-black">Profil saya</h2>
             <x-solar-user-linear class="h-5 w-5 text-primary-1" />
@@ -168,7 +168,7 @@
       </div>
 
       {{-- Kolom Kanan: Log Aktivitas Table Card --}}
-      <div class="rounded-2xl border border-grey-1 bg-white p-6 shadow-type-1">
+      <div class="card-panel p-6">
         <div class="flex items-start justify-between">
           <div>
             <h2 class="text-lg font-bold text-black">Log Aktivitas</h2>
@@ -196,31 +196,31 @@
           @endphp
           <x-table :columns="$logCols" minWidth="640px" headerBg="bg-secondary-1">
             @forelse ($logs as $log)
-              <tr class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white">
+              <tr class="bg-white">
                 {{-- No. --}}
-                <td class="border-b border-gray-100 py-3 px-3 text-left">
-                  <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black">
+                <td class="border-b border-gray-100 text-center">
+                  <span class="cell-number inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white">
                     {{ str_pad($logs->firstItem() + $loop->index, 2, '0', STR_PAD_LEFT) }}
                   </span>
                 </td>
 
                 {{-- ID --}}
-                <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black whitespace-nowrap">
+                <td class="cell-secondary border-b border-gray-100 text-left whitespace-nowrap">
                   {{ $log['id'] }}
                 </td>
 
                 {{-- Deskripsi --}}
-                <td class="border-b border-gray-100 py-3 px-4 font-semibold text-black text-left">
+                <td class="cell-primary border-b border-gray-100 text-left">
                   {{ $log['desc'] }}
                 </td>
 
                 {{-- Admin --}}
-                <td class="border-b border-gray-100 py-3 px-4 text-left tracking-tight text-black text-xs">
+                <td class="cell-secondary border-b border-gray-100 text-left">
                   {{ $log['admin'] }}
                 </td>
 
                 {{-- Waktu --}}
-                <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black whitespace-nowrap">
+                <td class="cell-secondary border-b border-gray-100 text-left whitespace-nowrap">
                   {{ $log['time'] }}
                 </td>
 
@@ -267,7 +267,7 @@
     <div class="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[330px_1fr]">
 
       {{-- Sisi Kiri: Foto Profil Card --}}
-      <div class="rounded-2xl border border-grey-1 bg-white p-6 shadow-type-1">
+      <div class="card-panel p-6">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-bold text-black">Foto profil</h2>
           <x-solar-user-linear class="h-5 w-5 text-primary-1" />
@@ -293,7 +293,7 @@
               <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="removeFoto = false; photoFailed = false; handlePhotoUpload($event)">
             </label>
           </div>
-          <p class="mt-2.5 text-center text-[11px] text-grey-2">Format JPG/PNG, maksimal 2 MB.</p>
+          <p class="mt-2.5 text-center text-[11px] text-grey-2">Format JPG/JPEG/PNG/WEBP, maksimal 2 MB.</p>
           <button type="button"
                   x-show="!removeFoto && !photoFailed && (editForm.photo_preview || currentProfile.photo)"
                   @click="removeFoto = true; editForm.photo_preview = ''"

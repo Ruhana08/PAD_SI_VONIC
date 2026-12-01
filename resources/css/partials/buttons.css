@@ -1,0 +1,159 @@
+/* ==========================================================================
+   VONIC 5-BUTTON DESIGN SYSTEM UTILITIES
+   ========================================================================== */
+@layer components {
+  /* 1. Gradient CTA Button */
+  .btn-gradient {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-sm);
+    background-image: linear-gradient(90deg, var(--color-secondary-1) 0%, var(--color-primary-1) 100%);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: var(--shadow-primary-glow);
+    transition: all 0.15s ease-in-out;
+    cursor: pointer;
+    border: none;
+  }
+  .btn-gradient:hover {
+    opacity: 0.95;
+    box-shadow: 0 10px 15px -3px rgba(25, 107, 239, 0.25);
+  }
+  .btn-gradient:active {
+    opacity: 0.90;
+    transform: scale(0.98);
+  }
+  .btn-gradient:disabled,
+  .btn-gradient.disabled {
+    opacity: 0.40;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* 2. Primary Solid Button */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-primary-1);
+    color: #ffffff;
+    border: 1px solid var(--color-primary-1);
+    font-weight: 600;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.15s ease-in-out;
+    cursor: pointer;
+  }
+  .btn-primary:hover {
+    background-color: var(--color-primary-4);
+    border-color: var(--color-primary-4);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  }
+  .btn-primary:active {
+    background-color: var(--color-secondary-1);
+    border-color: var(--color-secondary-1);
+    transform: scale(0.98);
+  }
+  .btn-primary:disabled,
+  .btn-primary.disabled {
+    opacity: 0.40;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* 3. Secondary Outline Button */
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-sm);
+    background-color: #ffffff;
+    border: 1px solid var(--color-grey-1);
+    color: var(--color-grey-dark);
+    font-weight: 600;
+    transition: all 0.15s ease-in-out;
+    cursor: pointer;
+  }
+  .btn-secondary:hover {
+    border-color: var(--color-primary-1);
+    background-color: color-mix(in srgb, var(--color-primary-3) 40%, transparent);
+    color: var(--color-primary-1);
+  }
+  .btn-secondary:active {
+    background-color: color-mix(in srgb, var(--color-primary-3) 70%, transparent);
+    transform: scale(0.98);
+  }
+  .btn-secondary:disabled,
+  .btn-secondary.disabled {
+    opacity: 0.40;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* 4. Danger Action Button */
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-danger-bg);
+    border: 1px solid color-mix(in srgb, var(--color-danger) 25%, transparent);
+    color: var(--color-danger);
+    font-weight: 600;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.15s ease-in-out;
+    cursor: pointer;
+  }
+  .btn-danger:hover {
+    background-color: var(--color-danger);
+    border-color: var(--color-danger);
+    color: #ffffff;
+  }
+  .btn-danger:active {
+    background-color: var(--color-danger-dark);
+    border-color: var(--color-danger-dark);
+    color: #ffffff;
+    transform: scale(0.98);
+  }
+  .btn-danger:disabled,
+  .btn-danger.disabled {
+    opacity: 0.40;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* 5. Square Action Icon Button (Tabel & Quick Action) */
+  .btn-icon {
+    display: inline-flex;
+    height: 2rem;
+    width: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background-color: #ffffff;
+    border: 1px solid var(--color-grey-1);
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.15s ease-in-out;
+    cursor: pointer;
+  }
+  .btn-icon:hover {
+    border-color: var(--color-primary-1);
+    background-color: color-mix(in srgb, var(--color-primary-3) 40%, transparent);
+  }
+  .btn-icon:active {
+    transform: scale(0.95);
+  }
+  .btn-icon-danger {
+    color: var(--color-danger);
+  }
+  .btn-icon-danger:hover {
+    border-color: var(--color-danger);
+    background-color: var(--color-danger-bg);
+  }
+}

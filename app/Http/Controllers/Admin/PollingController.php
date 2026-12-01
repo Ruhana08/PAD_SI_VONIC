@@ -22,14 +22,18 @@ class PollingController extends Controller
     {
         $draftId = null;
         $draftData = null;
+        $editStatusTampil = 'Draft';
+        $isContentLocked = false;
 
         if ($request->filled('id')) {
             $draft = PeriodePolling::with(['paketWisata.galeri', 'desainKaos.galeri'])
                 ->where('id_periode', $request->query('id'))
                 ->first();
 
-            if ($draft && strtolower($draft->status ?? '') === 'draft') {
+            if ($draft && $draft->bolehEditTanggal()) {
                 $draftId = $draft->id_periode;
+                $editStatusTampil = $draft->status_tampil;
+                $isContentLocked = !$draft->bolehEditIsi();
                 $cfg = is_array($draft->config) ? $draft->config : [];
                 $uidCounter = 10;
 
@@ -61,10 +65,9 @@ class PollingController extends Controller
                         'lokasi'          => $w->lokasi ?? '',
                         'provinsi'        => $w->provinsi ?? '',
                         'jarak'           => $w->jarak ?? '',
-                        'lama'            => $w->durasi_perjalanan ?? '',
+                        'lama'            => preg_match('/^(\d+)/', (string) ($w->durasi_perjalanan ?? ''), $lm) ? $lm[1] : '',
                         'biaya'           => $w->harga ?? '',
                         'rating'          => $w->rating ?? '',
-                        'dikunjungi'      => $w->total_kunjungan ?? 0,
                         'benefits'        => $benefits,
                         'benefitInput'    => '',
                         'description'     => $w->lokasi ?? '',
@@ -164,7 +167,28 @@ class PollingController extends Controller
             }
         }
 
-        return view('admin.polling.create', compact('draftId', 'draftData'));
+        $todayWib = now('Asia/Jakarta')->toDateString();
+        $occupiedRanges = PeriodePolling::where('status', 'aktif')
+            ->where('tanggal_selesai', '>=', $todayWib)
+            ->when($draftId, fn ($q) => $q->where('id_periode', '!=', $draftId))
+            ->orderBy('tanggal_mulai')
+            ->get(['id_periode', 'nama_periode', 'tanggal_mulai', 'tanggal_selesai'])
+            ->map(fn ($p) => [
+                'id'    => $p->id_periode,
+                'title' => $p->nama_periode,
+                'from'  => date('Y-m-d', strtotime($p->tanggal_mulai)),
+                'to'    => date('Y-m-d', strtotime($p->tanggal_selesai)),
+            ])
+            ->values()
+            ->all();
+
+        return view('admin.polling.create', compact(
+            'draftId',
+            'draftData',
+            'editStatusTampil',
+            'isContentLocked',
+            'occupiedRanges'
+        ));
     }
 
     public function store(Request $request)
@@ -180,6 +204,100 @@ class PollingController extends Controller
 
         if (!is_array($data)) {
             return back()->with('error', 'Data formulir tidak valid. Silakan coba lagi.');
+        }
+
+        $failResponse = function (string $msg, array $errs = [], int $code = 422) use ($request) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $msg,
+                    'errors'  => $errs ?: ['form' => [$msg]],
+                ], $code);
+            }
+            return back()->withErrors($errs ?: ['form' => $msg])->with('error', $msg);
+        };
+
+        $draftId = $request->input('draft_id');
+        $existingPolling = $draftId ? PeriodePolling::find($draftId) : null;
+
+        if ($existingPolling && $existingPolling->status_tampil === 'Selesai') {
+            return $failResponse('Polling sudah selesai dan tidak dapat diubah lagi.', [], 422);
+        }
+
+        // Khusus polling Aktif: hanya boleh memperpanjang tanggal selesai & jam selesai (isi dikunci)
+        if ($existingPolling && $existingPolling->status_tampil === 'Aktif') {
+            if (!$publish) {
+                return $failResponse('Polling yang sedang berjalan aktif tidak dapat disimpan sebagai draft.', [], 422);
+            }
+            $endDate = $data['identity']['end']['date'] ?? null;
+            $endTime = $data['identity']['end']['time'] ?? '23:59';
+            if (!$endDate) {
+                return $failResponse('Tanggal selesai polling wajib diisi.', ['identity.end.date' => ['Tanggal selesai polling wajib diisi.']]);
+            }
+            try {
+                $nowWib  = now('Asia/Jakarta');
+                $endDt   = Carbon::parse($endDate . ' ' . $endTime, 'Asia/Jakarta');
+                $startDt = $existingPolling->getStartAt();
+                if ($endDt->lte($nowWib)) {
+                    return $failResponse('Waktu selesai (' . $endDt->format('d/m/Y H:i') . ' WIB) harus lebih lambat dari waktu saat ini.', ['identity.end.date' => ['Waktu selesai harus di masa depan.']]);
+                }
+                if ($endDt->lte($startDt)) {
+                    return $failResponse('Waktu selesai harus lebih lambat dari waktu mulai polling.', ['identity.end.date' => ['Waktu selesai harus lebih lambat dari waktu mulai.']]);
+                }
+            } catch (\Exception $e) {
+                return $failResponse('Format tanggal atau jam selesai tidak valid.', ['identity.end.date' => ['Format tanggal atau jam selesai tidak valid.']]);
+            }
+
+            $publishLock = \Illuminate\Support\Facades\Cache::lock('vonic_polling_publish_lock', 5);
+            if (! $publishLock->get()) {
+                return $failResponse('Proses penyimpanan sedang dilakukan oleh admin lain. Silakan coba lagi.', [], 409);
+            }
+
+            try {
+                DB::beginTransaction();
+                $periode = PeriodePolling::where('id_periode', $existingPolling->id_periode)->lockForUpdate()->first();
+                if (!$periode || !$periode->bolehEditTanggal() || $periode->status_tampil !== 'Aktif') {
+                    DB::rollBack();
+                    return $failResponse('Status polling telah berubah dan tidak dapat diperpanjang lagi.', [], 422);
+                }
+                $startStr = date('Y-m-d', strtotime($periode->tanggal_mulai));
+                $conflict = PeriodePolling::where('status', 'aktif')
+                    ->where('id_periode', '!=', $periode->id_periode)
+                    ->where('tanggal_mulai', '<=', $endDate)
+                    ->where('tanggal_selesai', '>=', $startStr)
+                    ->lockForUpdate()
+                    ->first();
+                if ($conflict) {
+                    DB::rollBack();
+                    $cStart = date('d/m/Y', strtotime($conflict->tanggal_mulai));
+                    $cEnd   = date('d/m/Y', strtotime($conflict->tanggal_selesai));
+                    return $failResponse("Tanggal selesai bertabrakan dengan jadwal polling \"{$conflict->nama_periode}\" ({$cStart} - {$cEnd}).", ['identity.end.date' => ['Tanggal bertabrakan dengan jadwal lain.']], 409);
+                }
+
+                $cfg = is_array($periode->config) ? $periode->config : [];
+                $cfg['end_time'] = $endTime;
+                $periode->tanggal_selesai = $endDate;
+                $periode->config = $cfg;
+                $periode->save();
+                DB::commit();
+            } catch (\Exception $e) {
+                DB::rollBack();
+                return $failResponse('Gagal memperpanjang jadwal polling: ' . $e->getMessage(), [], 500);
+            } finally {
+                $publishLock->release();
+            }
+
+            \App\Services\AdminActivityLogger::log(
+                'Perpanjang Jadwal Polling',
+                'Memperpanjang batas waktu polling aktif "' . $periode->nama_periode . '" hingga ' . date('d/m/Y', strtotime($endDate)) . ' ' . $endTime . ' WIB.'
+            );
+
+            $okMsg = 'Batas waktu polling "' . $periode->nama_periode . '" berhasil diperpanjang!';
+            if ($request->expectsJson() || $request->ajax()) {
+                session()->flash('success', $okMsg);
+                return response()->json(['success' => true, 'redirect' => route('admin.polling.aktif')]);
+            }
+            return redirect()->route('admin.polling.aktif')->with('success', $okMsg);
         }
 
         // Bersihkan opsi kosong agar tidak memicu validasi palsu
@@ -210,6 +328,8 @@ class PollingController extends Controller
                 fn ($o) => trim((string) ($o['name'] ?? '')) !== ''
             ));
         }
+
+        $nowWib = now('Asia/Jakarta');
 
         $rules = [
             'identity.title'       => 'required|string|max:100',
@@ -251,9 +371,9 @@ class PollingController extends Controller
                 'wisata.options.*.label'   => 'required|string|max:60',
                 'wisata.options.*.lokasi'  => 'required|string|max:200',
                 'wisata.options.*.provinsi'=> 'required|string|max:100',
-                'wisata.options.*.jarak'   => 'required|numeric|min:0|max:9999',
-                'wisata.options.*.lama'    => 'required|string|max:50',
-                'wisata.options.*.biaya'   => 'required|numeric|min:0|max:100000000',
+                'wisata.options.*.jarak'   => ['required', 'string', 'max:30', 'regex:/^\s*\d+(?:[.,]\d{1,2})?\s*(?:km|kilometer|m|meter)?\s*$/i'],
+                'wisata.options.*.lama'    => 'required|integer|min:1|max:365',
+                'wisata.options.*.biaya'   => 'required|integer|min:0|max:100000000',
                 'wisata.options.*.benefits'=> 'required|array|min:1|max:10',
                 'kaos.question'            => 'required|string|max:150',
                 'kaos.sizes'               => 'required|array|min:1',
@@ -267,26 +387,22 @@ class PollingController extends Controller
                 'wisata.options.*.label.required'     => 'Kategori wisata wajib dipilih pada semua opsi.',
                 'wisata.options.*.lokasi.required'    => 'Alamat tempat wisata wajib diisi pada semua opsi.',
                 'wisata.options.*.provinsi.required'  => 'Provinsi tempat wisata wajib dipilih pada semua opsi.',
-                'wisata.options.*.jarak.required'     => 'Jarak (Km) tempat wisata wajib diisi pada semua opsi.',
-                'wisata.options.*.lama.required'      => 'Durasi perjalanan wajib diisi pada semua opsi.',
+                'wisata.options.*.jarak.required'     => 'Jarak tempat wisata wajib diisi pada semua opsi.',
+                'wisata.options.*.jarak.regex'        => 'Format Jarak wajib berupa angka dan satuan m/meter atau km/kilometer (contoh: 120 Km atau 500 m).',
+                'wisata.options.*.jarak.max'          => 'Jarak tempat wisata maksimal 30 karakter.',
+                'wisata.options.*.lama.required'      => 'Lama perjalanan (Hari) wajib diisi pada semua opsi.',
+                'wisata.options.*.lama.integer'       => 'Lama perjalanan wajib berupa angka bulat (Hari).',
+                'wisata.options.*.lama.min'           => 'Lama perjalanan minimal 1 Hari.',
+                'wisata.options.*.lama.max'           => 'Lama perjalanan maksimal 365 Hari.',
                 'wisata.options.*.biaya.required'     => 'Cashback (Rp) wajib diisi pada semua opsi.',
+                'wisata.options.*.biaya.integer'      => 'Cashback (Rp) harus berupa angka bulat tanpa desimal.',
+                'wisata.options.*.biaya.max'          => 'Cashback (Rp) maksimal Rp 100.000.000 pada setiap opsi.',
                 'wisata.options.*.benefits.required'  => 'Minimal 1 fasilitas peserta wajib ditambahkan pada setiap opsi tempat wisata.',
                 'wisata.options.*.benefits.min'       => 'Minimal 1 fasilitas peserta wajib ditambahkan pada setiap opsi tempat wisata.',
                 'kaos.question.required'              => 'Pertanyaan Kategori 3 (Desain Kaos) wajib diisi.',
                 'kaos.options.*.name.required'        => 'Nama desain kaos wajib diisi pada semua opsi.',
             ]);
         }
-
-        $failResponse = function (string $msg, array $errs = [], int $code = 422) use ($request) {
-            if ($request->expectsJson() || $request->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $msg,
-                    'errors'  => $errs ?: ['form' => [$msg]],
-                ], $code);
-            }
-            return back()->withErrors($errs ?: ['form' => $msg])->with('error', $msg);
-        };
 
         $validator = Validator::make($data, $rules, $messages);
         if ($validator->fails()) {
@@ -357,7 +473,9 @@ class PollingController extends Controller
             }
         }
 
-        // Validasi gabungan tanggal & jam (waktu selesai tidak boleh lebih awal/sama dengan waktu mulai)
+        // Validasi gabungan tanggal & jam (sistem kalender terjadwal)
+        $nowWib    = now('Asia/Jakarta');
+        $todayWib  = $nowWib->toDateString();
         $startDate = $data['identity']['start']['date'] ?? null;
         $endDate   = $data['identity']['end']['date'] ?? null;
         $startTime = $data['identity']['start']['time'] ?? '00:00';
@@ -365,19 +483,19 @@ class PollingController extends Controller
 
         if ($startDate && $endDate) {
             try {
-                $startDt = Carbon::parse($startDate . ' ' . $startTime);
-                $endDt   = Carbon::parse($endDate . ' ' . $endTime);
-                if ($publish) {
-                    $now = now();
-                    if ($startDt->lte($now)) {
-                        $errMsg = 'Waktu mulai polling (' . $startDt->format('d/m/Y H:i') . ' WIB) sudah terlewat atau sama dengan waktu saat polling diposting.';
-                        return $failResponse($errMsg, ['identity.start.date' => [$errMsg]]);
-                    }
-                    if ($endDt->lte($now)) {
-                        $errMsg = 'Waktu selesai polling (' . $endDt->format('d/m/Y H:i') . ' WIB) sudah terlewat atau sama dengan waktu saat polling diposting.';
-                        return $failResponse($errMsg, ['identity.end.date' => [$errMsg]]);
-                    }
+                $startDt = Carbon::parse($startDate . ' ' . $startTime, 'Asia/Jakarta');
+                $endDt   = Carbon::parse($endDate   . ' ' . $endTime,   'Asia/Jakarta');
+
+                if ($publish && $startDate < $todayWib) {
+                    $errMsg = 'Tanggal mulai (' . date('d/m/Y', strtotime($startDate)) . ') tidak boleh berada di masa lalu.';
+                    return $failResponse($errMsg, ['identity.start.date' => [$errMsg]]);
                 }
+
+                if ($publish && $endDt->lte($nowWib)) {
+                    $errMsg = 'Waktu selesai (' . $endDt->format('d/m/Y H:i') . ' WIB) sudah terlewat. Waktu selesai harus di masa depan.';
+                    return $failResponse($errMsg, ['identity.end.date' => [$errMsg]]);
+                }
+
                 if ($endDt->lte($startDt)) {
                     $errMsg = 'Waktu selesai polling harus lebih lambat dari waktu mulai polling.';
                     return $failResponse($errMsg, ['identity.end.date' => [$errMsg]]);
@@ -400,9 +518,30 @@ class PollingController extends Controller
 
         try {
             DB::beginTransaction();
-            if ($publish && PeriodePolling::where('status', 'aktif')->lockForUpdate()->exists()) {
+
+            $periode = $draftId
+                ? PeriodePolling::where('id_periode', $draftId)->lockForUpdate()->first()
+                : null;
+
+            if ($periode && !$periode->bolehEditIsi()) {
                 DB::rollBack();
-                return $failResponse('Gagal memposting: Sudah ada polling aktif yang sedang berjalan atau baru saja diposting oleh admin lain.', [], 409);
+                return $failResponse('Polling sudah berjalan, opsi tidak bisa diubah lagi.', [], 422);
+            }
+
+            if ($publish) {
+                $conflict = PeriodePolling::where('status', 'aktif')
+                    ->when($periode, fn ($q) => $q->where('id_periode', '!=', $periode->id_periode))
+                    ->where('tanggal_mulai', '<=', $endDate)
+                    ->where('tanggal_selesai', '>=', $startDate)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($conflict) {
+                    DB::rollBack();
+                    $cStart = date('d/m/Y', strtotime($conflict->tanggal_mulai));
+                    $cEnd   = date('d/m/Y', strtotime($conflict->tanggal_selesai));
+                    return $failResponse("Tanggal yang dipilih bertabrakan dengan polling \"{$conflict->nama_periode}\" ({$cStart} - {$cEnd}). Pilih tanggal lain.", ['identity.start.date' => ['Tanggal bertabrakan dengan jadwal lain.']], 409);
+                }
             }
             $chartImagePath = $data['kaos']['chart_image'] ?? null;
             if ($request->hasFile('kaos_chart_image')) {
@@ -445,11 +584,6 @@ class PollingController extends Controller
                 ],
             ];
 
-            $draftId = $request->input('draft_id');
-            $periode = $draftId
-                ? PeriodePolling::where('id_periode', $draftId)->where('status', 'draft')->first()
-                : null;
-
             if ($periode) {
                 $periode->update([
                     'nama_periode'    => $data['identity']['title'],
@@ -490,15 +624,27 @@ class PollingController extends Controller
                 }
                 $fotoMain = count($fotoPaths) > 0 ? $fotoPaths[0] : null;
 
+                $rawJarak = trim((string) ($w['jarak'] ?? ''));
+                $normalizedJarak = null;
+                if ($rawJarak !== '') {
+                    if (preg_match('/^\s*(\d+(?:[.,]\d{1,2})?)\s*(km|kilometer|m|meter)?\s*$/i', $rawJarak, $jm)) {
+                        $unit = strtolower($jm[2] ?? 'km');
+                        $unitLabel = ($unit === 'm' || $unit === 'meter') ? 'm' : 'Km';
+                        $normalizedJarak = str_replace(',', '.', $jm[1]) . ' ' . $unitLabel;
+                    } else {
+                        $normalizedJarak = $rawJarak;
+                    }
+                }
+
                 $paket = PaketWisata::create([
                     'nama_destinasi'    => $w['name'] ?? 'Destinasi Wisata',
                     'kategori'          => !empty($w['label']) ? trim((string) $w['label']) : null,
                     'lokasi'            => $w['lokasi'] ?? 'Indonesia',
                     'provinsi'          => !empty($w['provinsi']) ? trim((string) $w['provinsi']) : null,
-                    'jarak'             => (string) ($w['jarak'] ?? '100'),
-                    'durasi_perjalanan' => (string) ($w['lama'] ?? '2'),
+                    'jarak'             => $normalizedJarak,
+                    'durasi_perjalanan' => isset($w['lama']) && $w['lama'] !== '' ? ((int) preg_replace('/\D/', '', (string) $w['lama'])) . ' Hari' : null,
                     'benefit'           => is_array($w['benefits'] ?? null) ? implode(', ', $w['benefits']) : ($w['benefits'] ?? '-'),
-                    'harga'             => (int) ($w['biaya'] ?? 300000),
+                    'harga'             => isset($w['biaya']) && $w['biaya'] !== '' ? min(100000000, max(0, (int) preg_replace('/\D/', '', (string) $w['biaya']))) : 0,
                     'foto'              => $fotoMain,
                 ]);
 
@@ -558,28 +704,38 @@ class PollingController extends Controller
         }
 
         if ($publish) {
+            $isActiveNow = $periode->status_tampil === 'Aktif';
             \App\Services\AdminActivityLogger::log(
-                'Post Polling',
-                'Mempublikasikan polling aktif "' . $periode->nama_periode . '".'
+                $isActiveNow ? 'Post Polling' : 'Jadwalkan Polling',
+                ($isActiveNow ? 'Mempublikasikan polling aktif "' : 'Menjadwalkan polling "') . $periode->nama_periode . '" (' . date('d/m/Y', strtotime($periode->tanggal_mulai)) . ' - ' . date('d/m/Y', strtotime($periode->tanggal_selesai)) . ').'
             );
 
             $users = \App\Models\User::where('role', 'user')->get();
             foreach ($users as $u) {
                 \App\Models\Notifikasi::kirim(
                     $u->id_user,
-                    'Polling Baru Tersedia',
-                    'Polling "' . $periode->nama_periode . '" telah dibuka. Segera berikan suaramu!',
-                    '/voting?periode=' . $periode->id_periode
+                    $isActiveNow ? 'Polling Baru Tersedia' : 'Jadwal Polling Baru',
+                    $isActiveNow
+                        ? 'Polling "' . $periode->nama_periode . '" telah dibuka. Segera berikan suaramu!'
+                        : 'Polling "' . $periode->nama_periode . '" dijadwalkan mulai ' . date('d/m/Y', strtotime($periode->tanggal_mulai)) . '.',
+                    $isActiveNow ? '/voting?periode=' . $periode->id_periode : '/home'
                 );
             }
 
-            $successMsg = 'Polling baru berhasil diposting dan langsung aktif untuk seluruh user!';
+            $isUpdatePublished = $existingPolling && $existingPolling->status_tampil === 'Terjadwal';
+            $successMsg = $isUpdatePublished
+                ? 'Perubahan polling "' . $periode->nama_periode . '" berhasil disimpan!'
+                : ($isActiveNow
+                    ? 'Polling berhasil dijadwalkan & langsung aktif untuk seluruh user!'
+                    : 'Polling berhasil dijadwalkan untuk tanggal ' . date('d/m/Y', strtotime($periode->tanggal_mulai)) . '!');
+            $redirectRoute = $isActiveNow ? route('admin.polling.aktif') : route('admin.polling.arsip');
+
             if ($request->expectsJson() || $request->ajax()) {
                 session()->flash('success', $successMsg);
-                return response()->json(['success' => true, 'redirect' => route('admin.polling.aktif')]);
+                return response()->json(['success' => true, 'redirect' => $redirectRoute]);
             }
 
-            return redirect()->route('admin.polling.aktif')->with('success', $successMsg);
+            return redirect($redirectRoute)->with('success', $successMsg);
         }
 
         \App\Services\AdminActivityLogger::log(

@@ -59,27 +59,28 @@ class PollingArsipController extends Controller
                 $startFormatted = $p->tanggal_mulai ? date('d/m/y', strtotime($p->tanggal_mulai)) : '—';
                 $endFormatted = $p->tanggal_selesai ? date('d/m/y', strtotime($p->tanggal_selesai)) : '—';
 
-                $statusLabel = match (strtolower($p->status ?? 'draft')) {
-                    'aktif'   => 'Aktif',
-                    'selesai' => 'Selesai',
-                    default   => 'Draft',
-                };
+                $statusLabel = $p->status_tampil;
 
                 return [
-                    'id'           => 'POLL-' . str_pad($p->id_periode, 2, '0', STR_PAD_LEFT),
-                    'id_periode'   => $p->id_periode,
-                    'name'         => $p->nama_periode,
-                    'year'         => $year,
-                    'start'        => $startFormatted,
-                    'end'          => $endFormatted,
-                    'status'       => $statusLabel,
-                    'last_updated' => $getLastUpdatedTs($p),
-                    'model'        => $p,
+                    'id'                 => 'POLL-' . str_pad($p->id_periode, 2, '0', STR_PAD_LEFT),
+                    'id_periode'         => $p->id_periode,
+                    'name'               => $p->nama_periode,
+                    'year'               => $year,
+                    'start'              => $startFormatted,
+                    'end'                => $endFormatted,
+                    'status'             => $statusLabel,
+                    'boleh_edit_isi'     => $p->bolehEditIsi(),
+                    'boleh_edit_tanggal' => $p->bolehEditTanggal(),
+                    'boleh_batalkan'     => $p->bolehBatalkanJadwal(),
+                    'boleh_akhiri'       => $p->bolehAkhiri(),
+                    'boleh_hapus'        => $p->bolehHapus(),
+                    'last_updated'       => $getLastUpdatedTs($p),
+                    'model'              => $p,
                 ];
             });
 
-            // Urutkan prioritas status: Aktif -> Draft -> Selesai, lalu berdasarkan terakhir update (terbaru dulu)
-            $statusOrder = ['Aktif' => 1, 'Draft' => 2, 'Selesai' => 3];
+            // Urutkan prioritas status: Aktif -> Terjadwal -> Draft -> Selesai, lalu berdasarkan terakhir update (terbaru dulu)
+            $statusOrder = ['Aktif' => 1, 'Terjadwal' => 2, 'Draft' => 3, 'Selesai' => 4];
             $polls = $polls->sort(function ($a, $b) use ($statusOrder) {
                 $ordA = $statusOrder[$a['status']] ?? 99;
                 $ordB = $statusOrder[$b['status']] ?? 99;
@@ -156,12 +157,14 @@ class PollingArsipController extends Controller
                     ? $wisata->galeri->pluck('foto_url')->filter()->values()->all()
                     : [];
 
-                $durasiStr = $wisata && $wisata->durasi_perjalanan
-                    ? (str_contains(strtolower((string) $wisata->durasi_perjalanan), 'jam') ? $wisata->durasi_perjalanan : $wisata->durasi_perjalanan . ' Jam')
+                $rawDurasi = $wisata && $wisata->durasi_perjalanan ? trim((string) $wisata->durasi_perjalanan) : '';
+                $durasiStr = $rawDurasi !== ''
+                    ? (preg_match('/^\d+([.,]\d+)?$/', $rawDurasi) ? $rawDurasi . ' Jam' : $rawDurasi)
                     : '—';
 
-                $jarakStr = $wisata && $wisata->jarak
-                    ? (str_contains(strtolower((string) $wisata->jarak), 'km') ? $wisata->jarak : $wisata->jarak . ' Km')
+                $rawJarak = $wisata && $wisata->jarak ? trim((string) $wisata->jarak) : '';
+                $jarakStr = $rawJarak !== ''
+                    ? (preg_match('/^\d+([.,]\d+)?$/', $rawJarak) ? $rawJarak . ' Km' : $rawJarak)
                     : '—';
 
                 return [
@@ -181,16 +184,15 @@ class PollingArsipController extends Controller
                     ],
                     'wisata'       => [
                         'title'       => $wisata->nama_destinasi ?? 'Destinasi Wisata Pilihan',
-                        'kategori'    => $wisata->kategori ?? 'Wisata',
-                        'provinsi'    => $wisata->provinsi ?? null,
+                        'kategori'    => $wisata->kategori ?? '—',
+                        'provinsi'    => $wisata->provinsi ?? '—',
                         'image'       => $fotoWisata,
                         'gallery'     => $wisataGaleri,
-                        'lokasi'      => $wisata->lokasi ?? ($wisata->provinsi ?? '—'),
+                        'lokasi'      => $wisata->lokasi ?? '—',
                         'jarak'       => $jarakStr,
                         'durasi'      => $durasiStr,
-                        'dikunjungi'  => $wisata->total_kunjungan ?? null,
                         'benefits'    => $wisata && $wisata->benefit ? (is_array($wisata->benefit) ? $wisata->benefit : array_values(array_filter(array_map('trim', explode(',', $wisata->benefit))))) : [],
-                        'biaya'       => ($wisata && $wisata->harga) ? ('Rp ' . number_format($wisata->harga, 0, ',', '.')) : '—',
+                        'cashback'    => ($wisata && $wisata->harga) ? ('Rp ' . number_format($wisata->harga, 0, ',', '.')) : '—',
                     ],
                 ];
             });
@@ -261,7 +263,30 @@ class PollingArsipController extends Controller
     }
 
     /**
-     * Hentikan polling aktif (ubah ke selesai) atau hapus permanen jika draft
+     * Batalkan jadwal polling Terjadwal -> kembalikan ke Draft agar tanggal bebas kembali
+     */
+    public function cancelSchedule($id)
+    {
+        $poll = PeriodePolling::find($id);
+        if (! $poll || ! $poll->bolehBatalkanJadwal()) {
+            return redirect()->route('admin.polling.arsip')
+                ->with('error', 'Hanya polling berstatus Terjadwal yang dapat dibatalkan jadwalnya.');
+        }
+
+        $poll->status = 'draft';
+        $poll->save();
+
+        \App\Services\AdminActivityLogger::log(
+            'Batalkan Jadwal Polling',
+            'Membatalkan jadwal polling "' . $poll->nama_periode . '" dan mengembalikannya ke Draft.'
+        );
+
+        return redirect()->route('admin.polling.arsip')
+            ->with('success', "Jadwal polling {$poll->nama_periode} berhasil dibatalkan dan dikembalikan ke Draft.");
+    }
+
+    /**
+     * Hentikan polling aktif (ubah ke selesai) atau hapus permanen jika draft/selesai
      */
     public function destroy($id)
     {
@@ -272,11 +297,15 @@ class PollingArsipController extends Controller
                 ->with('info', 'Polling tersebut sudah tidak tersedia atau telah dihapus.');
         }
 
-        if ($poll->status === 'aktif') {
+        if ($poll->bolehAkhiri()) {
             $cfg = is_array($poll->config) ? $poll->config : [];
             $cfg['final_snapshot'] = PollingAktifController::buildFinalSnapshot($poll);
             $cfg['force_finished'] = true;
-            $cfg['force_finished_at'] = now()->toDateTimeString();
+            $cfg['force_finished_at'] = now('Asia/Jakarta')->toDateTimeString();
+            $todayWib = now('Asia/Jakarta')->toDateString();
+            if ($poll->tanggal_selesai && $poll->tanggal_selesai > $todayWib) {
+                $poll->tanggal_selesai = $todayWib;
+            }
             $poll->config = $cfg;
             $poll->status = 'selesai';
             $poll->is_public = false;
@@ -288,7 +317,12 @@ class PollingArsipController extends Controller
             );
 
             return redirect()->route('admin.polling.arsip')
-                ->with('success', "Voting {$poll->nama_periode} telah dihentikan (Force Finish) dan statusnya kini berubah menjadi Selesai.");
+                ->with('success', "Voting {$poll->nama_periode} telah dihentikan (Akhiri Sekarang) dan sisa hari ke depan dibebaskan.");
+        }
+
+        if ($poll->bolehBatalkanJadwal()) {
+            return redirect()->route('admin.polling.arsip')
+                ->with('error', 'Batalkan jadwal polling terlebih dahulu sebelum menghapus.');
         }
 
         $namaPoll = $poll->nama_periode;

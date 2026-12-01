@@ -8,6 +8,6 @@
   ];
 @endphp
 
-<span {{ $attributes->merge(['class' => 'inline-flex items-center rounded-[6px] px-2 py-0.5 text-xs font-semibold ' . ($tones[$tone] ?? $tones['primary'])]) }}>
+<span {{ $attributes->merge(['class' => 'inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-semibold ' . ($tones[$tone] ?? $tones['primary'])]) }}>
   {{ $slot }}
 </span>

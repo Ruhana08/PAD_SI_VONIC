@@ -3,7 +3,7 @@
 @section('title', 'Log In Admin')
 
 @section('content')
-<div class="w-full max-w-[550px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0px_11px_20px_0px_rgba(0,0,0,0.09),0px_3px_6px_0px_rgba(0,0,0,0.1)] border border-gray-100 flex flex-col gap-5"
+<div class="w-full max-w-[550px] rounded-lg bg-white p-6 sm:p-8 shadow-[0px_11px_20px_0px_rgba(0,0,0,0.09),0px_3px_6px_0px_rgba(0,0,0,0.1)] border border-gray-100 flex flex-col gap-5"
      x-data="{
        email: '{{ old('email') }}',
        password: '',

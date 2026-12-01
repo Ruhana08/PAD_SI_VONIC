@@ -12,7 +12,7 @@
   ];
 @endphp
 
-<div {{ $attributes->merge(['class' => 'flex flex-1 flex-col gap-2 rounded-xl border border-primary-1 bg-white p-4 shadow-control']) }}>
+<div {{ $attributes->merge(['class' => 'flex flex-1 flex-col gap-2 rounded-sm bg-white p-4 shadow-card']) }}>
   <p class="text-xs font-semibold text-black">{{ $label }}</p>
   <p class="text-3xl font-bold {{ $valueColors[$variant] ?? 'text-primary-1' }}">{{ $value }}</p>
   @if ($sub)

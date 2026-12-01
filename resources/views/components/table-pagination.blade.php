@@ -30,7 +30,7 @@
     $opts[$opt] = (string)$opt;
   }
 
-  $btnBase = 'flex h-10 w-10 items-center justify-center rounded-xl bg-white text-primary-1 shadow-menu transition-all';
+  $btnBase = 'flex h-10 w-10 items-center justify-center rounded-xl bg-white text-primary-1 shadow-modal transition-all';
   $pillBase = 'flex h-10 items-center rounded-xl border border-primary-1 bg-white px-4 text-sm font-semibold text-primary-1 shadow-xs';
 @endphp
 
@@ -40,7 +40,7 @@
   <div class="flex items-center gap-2">
     @if ($alpineModel)
       {{-- Mode Alpine.js (Client-side) --}}
-      <span class="flex h-10 items-center justify-center rounded-xl bg-white px-5 text-sm font-semibold text-primary-1 shadow-menu">
+      <span class="flex h-10 items-center justify-center rounded-xl bg-white px-5 text-sm font-semibold text-primary-1 shadow-modal">
         Tampilkan
       </span>
       <x-dropdown-select :x-model.number="$alpineModel"
@@ -58,7 +58,7 @@
           @endif
         @endforeach
 
-        <span class="flex h-10 items-center justify-center rounded-xl bg-white px-5 text-sm font-semibold text-primary-1 shadow-menu">
+        <span class="flex h-10 items-center justify-center rounded-xl bg-white px-5 text-sm font-semibold text-primary-1 shadow-modal">
           Tampilkan
         </span>
         <x-dropdown-select :name="$paramName"

@@ -118,6 +118,14 @@ function akunPage(existingEmails = [], existingPhones = []) {
     handleFileUpload(e) {
       const f = e.target.files[0];
       if (!f) return;
+      if (!/\.(csv|txt)$/i.test(f.name)) {
+        alert('Format file tidak valid. Gunakan berkas .CSV atau .TXT.');
+        return;
+      }
+      if (f.size > 5 * 1024 * 1024) {
+        alert('Ukuran file maksimal 5 MB.');
+        return;
+      }
       this.importFile = f;
       this.importFileName = f.name;
       const csvInput = document.getElementById('csvFileInput');
@@ -319,12 +327,12 @@ function akunPage(existingEmails = [], existingPhones = []) {
             <span>Input Manual</span>
           </button>
 
-          {{-- Opsi 2: Impor CSV / PDF --}}
+          {{-- Opsi 2: Impor CSV --}}
           <button type="button"
                   @click="modalMode = 'import_upload'; openDropdown = false"
                   class="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-primary-3 hover:text-primary-1 text-left">
             <x-solar-document-add-linear class="h-4 w-4 shrink-0 text-primary-1" />
-            <span>Impor CSV / PDF</span>
+            <span>Impor CSV</span>
           </button>
         </div>
       </div>
@@ -416,43 +424,43 @@ function akunPage(existingEmails = [], existingPhones = []) {
           <col class="w-[100px]">              {{-- AKSI --}}
         </colgroup>
         <thead>
-          <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-center">
-            <th class="rounded-l-sm py-3 px-3 text-center">NO.</th>
-            <th class="py-3 px-4 text-center">NAMA</th>
-            <th class="py-3 px-4 text-center">EMAIL</th>
-            <th class="py-3 px-4 text-center">UNIT KERJA</th>
-            <th class="py-3 px-3 text-center">NO. TELP</th>
-            <th class="py-3 px-3 text-center">STATUS</th>
-            <th class="rounded-r-sm py-3 px-3 text-center">AKSI</th>
+          <tr>
+            <th class="rounded-l-sm">NO.</th>
+            <th>NAMA</th>
+            <th>EMAIL</th>
+            <th>UNIT KERJA</th>
+            <th>NO. TELP</th>
+            <th>STATUS</th>
+            <th class="rounded-r-sm">AKSI</th>
           </tr>
         </thead>
         <tbody>
           @forelse ($accounts as $a)
-            <tr class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white">
+            <tr class="bg-white">
               {{-- No. --}}
-              <td class="border-b border-gray-100 py-3.5 px-3 text-left">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black shadow-xs">
+              <td class="border-b border-gray-100 text-center">
+                <span class="cell-number inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white shadow-xs">
                   {{ str_pad($accounts->firstItem() + $loop->index, 2, '0', STR_PAD_LEFT) }}
                 </span>
               </td>
 
               {{-- Nama --}}
-              <td class="border-b border-gray-100 py-3.5 px-4 font-semibold text-black text-left">
+              <td class="cell-primary border-b border-gray-100 text-left">
                 {{ $a['name'] }}
               </td>
 
               {{-- Email --}}
-              <td class="border-b border-gray-100 py-3.5 px-4 text-left uppercase tracking-tight text-black text-xs">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['email'] }}
               </td>
 
               {{-- Unit Kerja --}}
-              <td class="border-b border-gray-100 py-3.5 px-3 text-left font-medium text-black">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['unit'] }}
               </td>
 
               {{-- No. Telp --}}
-              <td class="border-b border-gray-100 py-3.5 px-3 text-left text-black font-medium">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['phone'] }}
               </td>
 
@@ -664,19 +672,24 @@ function akunPage(existingEmails = [], existingPhones = []) {
     </form>
   </x-modal>
 
-  {{-- 2. MODAL UPLOAD DROPZONE CSV / PDF --}}
+  {{-- 2. MODAL UPLOAD DROPZONE CSV --}}
   <x-modal show="modalMode === 'import_upload'" close="modalMode = null" maxWidth="820px">
     <div class="p-8">
       <div class="flex items-center justify-between border-b border-grey-1 pb-4">
         <div>
           <h2 class="text-xl font-bold text-primary-1">Impor Data Akun Massal</h2>
-          <p class="mt-0.5 text-xs text-grey-deep">Unggah berkas CSV atau PDF data civitas untuk mengimpor akun sekaligus.</p>
+          <p class="mt-0.5 text-xs text-grey-deep">Unggah berkas CSV data civitas untuk mengimpor akun sekaligus.</p>
         </div>
         <button type="button" @click="modalMode = null" aria-label="Tutup" class="shrink-0 rounded-lg p-1.5 text-grey-2 hover:text-danger hover:bg-red-50 transition-colors cursor-pointer"><x-solar-close-circle-linear class="h-5 w-5" /></button>
       </div>
 
-      {{-- Dropzone Area dengan Border Putus-putus --}}
-      <label class="mt-6 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary-2 bg-white p-14 text-center cursor-pointer hover:bg-primary-3/20 transition-all">
+      {{-- Dropzone Area dengan Border Putus-putus (Klik & Drag-and-Drop) --}}
+      <label x-data="{ dragging: false }"
+             @dragover.prevent="dragging = true"
+             @dragleave.prevent="dragging = false"
+             @drop.prevent="dragging = false; if ($event.dataTransfer?.files?.length) { handleFileUpload({ target: { files: $event.dataTransfer.files } }); }"
+             :class="dragging ? 'bg-primary-3/30 border-primary-1 scale-[1.01]' : 'bg-white border-primary-2'"
+             class="mt-6 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-14 text-center cursor-pointer hover:bg-primary-3/20 transition-all">
         <div class="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary-3/40 text-primary-1 mb-4">
           <x-solar-gallery-wide-linear class="h-10 w-10 text-primary-2" />
         </div>
@@ -685,8 +698,8 @@ function akunPage(existingEmails = [], existingPhones = []) {
         <span class="mt-4 inline-flex items-center justify-center rounded-xl bg-primary-1 px-8 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-4 transition-all">
           Upload
         </span>
-        <span class="mt-3 text-xs text-grey-2">Mendukung format file .CSV atau .PDF (Maksimal 10 MB)</span>
-        <input type="file" accept=".csv, .pdf" class="hidden" @change="handleFileUpload($event)">
+        <span class="mt-3 text-xs text-grey-2">Mendukung format file .CSV atau .TXT (Maksimal 5 MB)</span>
+        <input type="file" accept=".csv,.txt" class="hidden" @change="handleFileUpload($event)">
       </label>
 
 
@@ -758,12 +771,12 @@ function akunPage(existingEmails = [], existingPhones = []) {
                 <td class="py-3 px-3 text-left">
                   <div class="flex flex-col gap-1">
                     <template x-if="row.status === 'valid'">
-                      <span class="inline-flex w-fit items-center rounded-[6px] bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
+                      <span class="inline-flex w-fit items-center rounded-sm bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
                         Valid
                       </span>
                     </template>
                     <template x-if="row.status !== 'valid'">
-                      <span class="inline-flex w-fit items-center rounded-[6px] bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger"
+                      <span class="inline-flex w-fit items-center rounded-sm bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger"
                             x-text="row.status === 'duplicate' ? 'Duplikat' : 'Tidak Valid'"></span>
                     </template>
                     <span class="text-[11px] leading-snug"

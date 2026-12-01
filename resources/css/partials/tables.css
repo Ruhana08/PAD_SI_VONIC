@@ -1,0 +1,102 @@
+/* ==========================================================================
+   GLOBAL TABLE STANDARDIZATION
+   1. Header Kolom (thead tr / th): bg-secondary-1, putih, 12px (text-xs),
+      uppercase, rata tengah, tracking-wider.
+   2. Isi Sel Tabel (td): default 14px (0.875rem), warna #4A4A4A (grey-dark).
+   3. Class Semantik Sel:
+      - .cell-primary   : Kolom utama (hitam #191919, semibold)
+      - .cell-secondary : Kolom sekunder (abu gelap #4A4A4A, normal/medium)
+      - .cell-number    : Kotak nomor urut (12px, semibold, #4A4A4A)
+   ========================================================================== */
+@layer components {
+  table {
+    border-collapse: separate;
+    border-spacing: 0 0.5rem;
+  }
+
+  table thead tr {
+    background-color: var(--color-secondary-1);
+    color: #ffffff;
+  }
+
+  table thead th {
+    padding: 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+
+  table tbody tr:not(.no-hover) td {
+    padding: 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    color: var(--color-grey-dark);
+    font-weight: 500;
+  }
+
+  table tbody tr td.cell-primary,
+  table tbody tr td .cell-primary {
+    color: var(--color-black);
+    font-weight: 600;
+  }
+
+  table tbody tr td.cell-secondary,
+  table tbody tr td .cell-secondary {
+    color: var(--color-grey-dark);
+    font-weight: 500;
+  }
+
+  table tbody tr td .cell-number {
+    font-size: 0.75rem;
+    color: var(--color-grey-dark);
+    font-weight: 600;
+  }
+
+  table tbody tr td a:hover {
+    color: var(--color-primary-1);
+  }
+
+  /* Baris interaktif hover */
+  table tbody tr:not(.no-hover) {
+    transition: background-color 0.15s ease-in-out;
+  }
+
+  table tbody tr:not(.no-hover):hover {
+    background-color: var(--color-primary-3);
+  }
+
+  table tbody tr.no-hover,
+  table tbody tr.no-hover:hover {
+    background-color: transparent;
+  }
+
+  /* Opsional class semantik untuk batas maksimal 3 baris pada teks panjang */
+  .cell-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Scrollbar tipis & rapi untuk kontainer tabel horizontal scroll */
+  .overflow-x-auto {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scroll-thumb) transparent;
+  }
+  .overflow-x-auto::-webkit-scrollbar {
+    height: 6px;
+  }
+  .overflow-x-auto::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .overflow-x-auto::-webkit-scrollbar-thumb {
+    background-color: var(--color-scroll-thumb);
+    border-radius: 9999px;
+  }
+  .overflow-x-auto::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-scroll-thumb-hover);
+  }
+}

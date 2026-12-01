@@ -5,7 +5,7 @@
 @endphp
 <header id="admin-navbar"
         data-turbo-permanent
-        class="fixed left-3 right-3 sm:left-4 sm:right-4 top-3 sm:top-4 z-30 flex h-[72px] sm:h-[80px] items-center justify-between rounded-2xl bg-white px-4 sm:px-6 shadow-nav"
+        class="fixed left-3 right-3 sm:left-4 sm:right-4 top-3 sm:top-4 z-30 flex h-[72px] sm:h-[80px] items-center justify-between rounded-2xl bg-white px-4 sm:px-6 shadow-card"
         x-data="{
             ready: false,
             scrolled: false,
@@ -193,7 +193,7 @@
       </div>
     </div>
 
-    <!-- Dropdown Profil (Identik User — hover trigger) -->
+    <!-- Dropdown Profil (Identik User â€” hover trigger) -->
     <div x-data="{ open: false }"
          @mouseenter="open = true"
          @mouseleave="open = false"

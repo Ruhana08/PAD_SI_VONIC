@@ -279,51 +279,51 @@
 
     {{-- Tabel Aktivitas dengan Header Biru Gelap (bg-secondary-1) Sesuai Permintaan --}}
     <div class="mt-4 overflow-x-auto">
-      <table class="w-full min-w-[1100px] border-separate border-spacing-y-2 text-xs">
+      <table class="w-full min-w-[1100px]">
         <thead>
-          <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-center">
-            <th class="rounded-l-sm py-3 px-3 text-center w-px whitespace-nowrap">NO.</th>
-            <th class="py-3 px-4 text-center min-w-[180px]">DOSEN</th>
-            <th class="py-3 px-4 text-center min-w-[200px]">EMAIL</th>
-            <th class="py-3 px-3 text-center w-px whitespace-nowrap">PESERTA</th>
-            <th class="py-3 px-3 text-center min-w-[180px]">TEMPAT WISATA</th>
-            <th class="py-3 px-4 text-center min-w-[160px]">DESAIN KAOS</th>
-            <th class="py-3 px-4 text-center w-px whitespace-nowrap">UKURAN</th>
-            <th class="rounded-r-sm py-3 px-3 text-center w-px whitespace-nowrap">STATUS</th>
+          <tr>
+            <th class="rounded-l-sm w-px whitespace-nowrap">NO.</th>
+            <th class="min-w-[180px]">DOSEN</th>
+            <th class="min-w-[200px]">EMAIL</th>
+            <th class="w-px whitespace-nowrap">PESERTA</th>
+            <th class="min-w-[180px]">TEMPAT WISATA</th>
+            <th class="min-w-[160px]">DESAIN KAOS</th>
+            <th class="w-px whitespace-nowrap">UKURAN</th>
+            <th class="rounded-r-sm w-px whitespace-nowrap">STATUS</th>
           </tr>
         </thead>
         <tbody>
           @forelse ($activities as $a)
-            <tr class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white">
+            <tr class="bg-white">
               {{-- No. --}}
-              <td class="border-b border-gray-100 py-3 px-3 text-left">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black shadow-xs">
+              <td class="border-b border-gray-100 text-center">
+                <span class="cell-number inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white shadow-xs">
                   {{ str_pad($activities->firstItem() + $loop->index, 2, '0', STR_PAD_LEFT) }}
                 </span>
               </td>
 
               {{-- Dosen / Nama --}}
-              <td class="border-b border-gray-100 py-3 px-4 font-semibold text-black text-left">
+              <td class="cell-primary border-b border-gray-100 text-left">
                 {{ $a['name'] }}
               </td>
 
               {{-- Email --}}
-              <td class="border-b border-gray-100 py-3 px-4 text-xs text-grey-deep text-left">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['email'] }}
               </td>
 
               {{-- Pilihan Peserta --}}
-              <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['peserta'] }}
               </td>
 
               {{-- Pilihan Wisata --}}
-              <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['wisata'] }}
               </td>
 
               {{-- Kolom Desain Kaos --}}
-              <td class="border-b border-gray-100 py-3 px-4 text-left font-semibold text-primary-1">
+              <td class="border-b border-gray-100 text-left font-semibold text-primary-1">
                 {{ $a['kaos'] }}
               </td>
 

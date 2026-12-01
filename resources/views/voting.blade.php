@@ -139,7 +139,7 @@
     <div class="mx-auto flex min-h-[calc(100vh-72px)] w-full max-w-[860px] xl:max-w-[1160px] xl:pl-[288px] xl:pr-8 justify-center px-3 sm:px-4 pt-3 xl:pt-6">
         
         <!-- Paper Container: Rounded hanya di atas, bawah nembus tak terbatas -->
-        <div class="min-h-full w-full rounded-t-[20px] sm:rounded-t-[28px] rounded-b-none border-x border-t border-gray-200/80 bg-white p-4 sm:p-8 lg:p-10 pb-28 sm:pb-36 shadow-type-2">
+        <div class="min-h-full w-full rounded-t-[20px] sm:rounded-t-[28px] rounded-b-none border-x border-t border-gray-200/80 bg-white p-4 sm:p-8 lg:p-10 pb-28 sm:pb-36 shadow-modal">
 
             <!-- Loading State Saat Fetch API -->
             <div x-show="loading" class="flex flex-col items-center justify-center py-24 text-center">
@@ -286,8 +286,8 @@
                                 class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs transition-colors hover:border-primary-1 cursor-pointer">
                             <span>Jarak</span>
                             <span class="flex flex-col leading-none text-[8px]">
-                                <span :class="filterJarak === 'jauh' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">▲</span>
-                                <span :class="filterJarak === 'dekat' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">▼</span>
+                                <span :class="filterJarak === 'jauh' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">&#9650;</span>
+                                <span :class="filterJarak === 'dekat' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">&#9660;</span>
                             </span>
                         </button>
 
@@ -298,8 +298,8 @@
                                 class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-1.5 text-xs transition-colors hover:border-primary-1 cursor-pointer">
                             <span>Lama Perjalanan</span>
                             <span class="flex flex-col leading-none text-[8px]">
-                                <span :class="filterDurasi === 'lama' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">▲</span>
-                                <span :class="filterDurasi === 'singkat' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">▼</span>
+                                <span :class="filterDurasi === 'lama' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">&#9650;</span>
+                                <span :class="filterDurasi === 'singkat' ? 'font-black text-primary-1 text-[10px]' : 'opacity-40'">&#9660;</span>
                             </span>
                         </button>
 
@@ -368,29 +368,21 @@
                              class="card-choice flex flex-col justify-between">
                             
                             <div>
-                                <!-- Header Card: Radio + Nama + Badge Kategori & Daerah -->
-                                <div>
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-center gap-2.5">
-                                            <input type="radio" :value="item.id" x-model="pilihanWisata" class="h-4 w-4 text-primary-1 focus:ring-primary-1">
-                                            <h4 class="text-sm font-bold text-black" x-text="item.nama"></h4>
-                                        </div>
-                                        <span class="rounded-md bg-primary-3/50 px-2 py-0.5 text-[10px] font-bold text-primary-1 shrink-0" x-show="item.kategori" x-text="item.kategori"></span>
-                                    </div>
-                                    <div class="mt-1 flex items-center gap-2 text-[11px] text-grey-deep pl-6">
-                                        <span x-text="item.provinsi || item.lokasi || '—'"></span>
-                                    </div>
+                                <!-- Header Card: Radio + Nama -->
+                                <div class="flex items-center gap-2.5">
+                                    <input type="radio" :value="item.id" x-model="pilihanWisata" class="h-4 w-4 text-primary-1 focus:ring-primary-1">
+                                    <h4 class="text-sm font-bold text-black" x-text="item.nama"></h4>
                                 </div>
 
                                 <!-- Galeri Foto Miniatur: Menyesuaikan jumlah foto asli (1, 2, atau 3+) dengan radius paling kecil -->
-                                <div class="mt-3 overflow-hidden rounded-[4px] bg-gray-100 p-1">
+                                <div class="mt-3 overflow-hidden rounded-xs bg-gray-100 p-1">
                                     <!-- 1 Foto -->
                                     <template x-if="(item.photos?.length || 0) <= 1">
-                                        <div class="relative h-40 overflow-hidden rounded-[4px] cursor-pointer group"
+                                        <div class="relative h-40 overflow-hidden rounded-xs cursor-pointer group"
                                              @click.stop="openModalGallery(item.photos?.length ? item.photos : [item.image], 0, item.nama)">
                                             <img :src="item.photos?.[0] || item.image" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                             <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20 flex items-center justify-center">
-                                                <span class="opacity-0 group-hover:opacity-100 bg-black/70 text-white rounded-[4px] px-2 py-1 text-[10px] font-medium backdrop-blur-xs flex items-center gap-1">
+                                                <span class="opacity-0 group-hover:opacity-100 bg-black/70 text-white rounded-xs px-2 py-1 text-[10px] font-medium backdrop-blur-xs flex items-center gap-1">
                                                     <x-solar-magnifer-linear class="h-3 w-3" /> Lihat Foto
                                                 </span>
                                             </div>
@@ -400,12 +392,12 @@
                                     <!-- 2 Foto -->
                                     <template x-if="(item.photos?.length || 0) === 2">
                                         <div class="grid grid-cols-2 gap-1.5">
-                                            <div class="relative h-36 overflow-hidden rounded-[4px] cursor-pointer group"
+                                            <div class="relative h-36 overflow-hidden rounded-xs cursor-pointer group"
                                                  @click.stop="openModalGallery(item.photos, 0, item.nama)">
                                                 <img :src="item.photos[0]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                 <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20"></div>
                                             </div>
-                                            <div class="relative h-36 overflow-hidden rounded-[4px] cursor-pointer group"
+                                            <div class="relative h-36 overflow-hidden rounded-xs cursor-pointer group"
                                                  @click.stop="openModalGallery(item.photos, 1, item.nama)">
                                                 <img :src="item.photos[1]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                 <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20"></div>
@@ -416,22 +408,22 @@
                                     <!-- 3+ Foto -->
                                     <template x-if="(item.photos?.length || 0) >= 3">
                                         <div class="grid grid-cols-3 gap-1.5">
-                                            <div class="col-span-2 relative h-36 overflow-hidden rounded-[4px] cursor-pointer group"
+                                            <div class="col-span-2 relative h-36 overflow-hidden rounded-xs cursor-pointer group"
                                                  @click.stop="openModalGallery(item.photos, 0, item.nama)">
                                                 <img :src="item.photos[0]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                 <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20 flex items-center justify-center">
-                                                    <span class="opacity-0 group-hover:opacity-100 bg-black/70 text-white rounded-[4px] px-2 py-1 text-[10px] font-medium backdrop-blur-xs flex items-center gap-1">
+                                                    <span class="opacity-0 group-hover:opacity-100 bg-black/70 text-white rounded-xs px-2 py-1 text-[10px] font-medium backdrop-blur-xs flex items-center gap-1">
                                                         <x-solar-magnifer-linear class="h-3 w-3" /> Lihat Galeri
                                                     </span>
                                                 </div>
                                             </div>
                                             <div class="flex flex-col gap-1.5">
-                                                <div class="relative h-[69px] overflow-hidden rounded-[4px] cursor-pointer group"
+                                                <div class="relative h-[69px] overflow-hidden rounded-xs cursor-pointer group"
                                                      @click.stop="openModalGallery(item.photos, 1, item.nama)">
                                                     <img :src="item.photos[1]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                     <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20"></div>
                                                 </div>
-                                                <div class="relative h-[69px] overflow-hidden rounded-[4px] cursor-pointer group"
+                                                <div class="relative h-[69px] overflow-hidden rounded-xs cursor-pointer group"
                                                      @click.stop="openModalGallery(item.photos, 2, item.nama)">
                                                     <img :src="item.photos[2]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                     <template x-if="item.photos.length > 3">
@@ -452,7 +444,7 @@
                                         <strong class="mt-0.5 block text-xs font-bold text-black" x-text="item.jarak"></strong>
                                     </div>
                                     <div class="py-2.5 px-1.5">
-                                        <span class="block text-[10px] font-medium uppercase tracking-wider text-grey-2">Durasi</span>
+                                        <span class="block text-[10px] font-medium uppercase tracking-wider text-grey-2">Lama Perjalanan</span>
                                         <strong class="mt-0.5 block text-xs font-bold text-black" x-text="item.durasi"></strong>
                                     </div>
                                     <div class="py-2.5 px-1.5">
@@ -461,28 +453,27 @@
                                     </div>
                                 </div>
 
-                                <!-- Fasilitas & Benefit (Border Halus Soft Senada) -->
-                                <div class="mt-3 text-[11px]">
-                                    <span class="font-bold text-grey-deep block mb-1">Fasilitas Termasuk:</span>
-                                    <div class="rounded-xs border border-gray-200 bg-white p-2.5 text-black text-[11px] leading-relaxed">
-                                        <template x-if="item.benefit && item.benefit.length > 0">
-                                            <div class="flex flex-wrap gap-1.5">
-                                                <template x-for="b in item.benefit">
-                                                    <span class="inline-flex items-center rounded-xs bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-grey-dark" x-text="b"></span>
-                                                </template>
-                                            </div>
-                                        </template>
-                                        <template x-if="!item.benefit || item.benefit.length === 0">
-                                            <span class="text-grey-2 italic">Tidak ada catatan fasilitas khusus</span>
-                                        </template>
+                                <!-- Detail Lengkap Destinasi (Teks Sederhana Tanpa Pill/Tag Rounded) -->
+                                <div class="mt-3 divide-y divide-gray-100 rounded-xs border border-gray-200 bg-white text-[11px]">
+                                    <div class="flex items-start justify-between gap-3 px-3 py-2">
+                                        <span class="text-grey-deep shrink-0">Kategori</span>
+                                        <span class="font-semibold text-black text-right" x-text="item.kategori || '-'"></span>
+                                    </div>
+                                    <div class="flex items-start justify-between gap-3 px-3 py-2">
+                                        <span class="text-grey-deep shrink-0">Alamat</span>
+                                        <span class="font-semibold text-black text-right" x-text="item.lokasi || '-'"></span>
+                                    </div>
+                                    <div class="flex items-start justify-between gap-3 px-3 py-2">
+                                        <span class="text-grey-deep shrink-0">Provinsi</span>
+                                        <span class="font-semibold text-black text-right" x-text="item.provinsi || '-'"></span>
+                                    </div>
+                                    <div class="px-3 py-2">
+                                        <span class="text-grey-deep block mb-0.5">Fasilitas Termasuk</span>
+                                        <span class="font-semibold text-black leading-relaxed block"
+                                              x-text="(item.benefit && item.benefit.length > 0) ? item.benefit.join(', ') : '-'"></span>
                                     </div>
                                 </div>
                                 </div>
-                            </div>
-
-                            <!-- Footer Card: Estimasi Cashback -->
-                            <div class="mt-4 border-t border-gray-100 pt-3 text-center">
-                                <span class="text-xs font-bold text-primary-1" x-text="item.cashback"></span>
                             </div>
 
                         </div>
@@ -538,14 +529,14 @@
                 <div x-show="kaosChartMode === 'image' ? Boolean(kaosChartImageUrl) : kaosChartRows.length > 0" x-cloak>
                     <h3 class="mb-3 text-sm font-bold text-primary-1">Size Chart</h3>
                     <template x-if="kaosChartMode === 'image' && kaosChartImageUrl">
-                        <div class="overflow-hidden rounded-[4px] border border-gray-100 bg-gray-50/50 p-3 text-center">
+                        <div class="overflow-hidden rounded-xs border border-gray-100 bg-gray-50/50 p-3 text-center">
                             <img :src="kaosChartImageUrl"
-                                 alt="Size Chart Kaos" class="mx-auto max-h-64 rounded-[4px] object-contain cursor-pointer"
+                                 alt="Size Chart Kaos" class="mx-auto max-h-64 rounded-xs object-contain cursor-pointer"
                                  @click="openModalGallery([kaosChartImageUrl], 0, 'Size Chart Kaos')">
                         </div>
                     </template>
                     <template x-if="kaosChartMode !== 'image' && kaosChartRows.length > 0">
-                        <div class="overflow-x-auto rounded-[8px] border border-grey-1 bg-white">
+                        <div class="overflow-x-auto rounded-sm border border-grey-1 bg-white">
                             <table class="w-full text-xs">
                                 <thead>
                                     <tr class="bg-gray-50 text-grey-deep border-b border-gray-100">
@@ -558,8 +549,8 @@
                                     <template x-for="row in kaosChartRows" :key="row.size">
                                         <tr class="border-b border-gray-50 last:border-b-0">
                                             <td class="py-2 px-4 text-center font-bold text-primary-1" x-text="row.size"></td>
-                                            <td class="py-2 px-4 text-center text-black" x-text="row.chest ? row.chest + ' cm' : '—'"></td>
-                                            <td class="py-2 px-4 text-center text-black" x-text="row.length ? row.length + ' cm' : '—'"></td>
+                                            <td class="py-2 px-4 text-center text-black" x-text="row.chest ? row.chest + ' cm' : 'â€”'"></td>
+                                            <td class="py-2 px-4 text-center text-black" x-text="row.length ? row.length + ' cm' : 'â€”'"></td>
                                         </tr>
                                     </template>
                                 </tbody>
@@ -583,16 +574,16 @@
                                         <span class="text-xs font-bold text-black" x-text="kaos.label"></span>
                                     </div>
                                     <template x-if="(kaos.photos?.length || 0) > 1">
-                                        <span class="rounded-[4px] bg-primary-3/60 px-1.5 py-0.5 text-[10px] font-bold text-primary-1"
+                                        <span class="rounded-xs bg-primary-3/60 px-1.5 py-0.5 text-[10px] font-bold text-primary-1"
                                               x-text="kaos.photos.length + ' Foto'"></span>
                                     </template>
                                 </div>
 
                                 <!-- Galeri Foto Kaos: Menyesuaikan jumlah foto asli (1, 2, atau 3+) dengan radius paling kecil -->
-                                <div class="mt-3 overflow-hidden rounded-[4px] bg-gray-100 p-1">
+                                <div class="mt-3 overflow-hidden rounded-xs bg-gray-100 p-1">
                                     <!-- 1 Foto -->
                                     <template x-if="(kaos.photos?.length || 0) <= 1">
-                                        <div class="relative h-44 overflow-hidden rounded-[4px] cursor-pointer group"
+                                        <div class="relative h-44 overflow-hidden rounded-xs cursor-pointer group"
                                              @click.stop="openModalGallery(kaos.photos?.length ? kaos.photos : [kaos.image], 0, kaos.label)">
                                             <img :src="kaos.photos?.[0] || kaos.image" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                             <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100">
@@ -606,12 +597,12 @@
                                     <!-- 2 Foto -->
                                     <template x-if="(kaos.photos?.length || 0) === 2">
                                         <div class="grid grid-cols-2 gap-1.5">
-                                            <div class="relative h-44 overflow-hidden rounded-[4px] cursor-pointer group"
+                                            <div class="relative h-44 overflow-hidden rounded-xs cursor-pointer group"
                                                  @click.stop="openModalGallery(kaos.photos, 0, kaos.label)">
                                                 <img :src="kaos.photos[0]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                 <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20"></div>
                                             </div>
-                                            <div class="relative h-44 overflow-hidden rounded-[4px] cursor-pointer group"
+                                            <div class="relative h-44 overflow-hidden rounded-xs cursor-pointer group"
                                                  @click.stop="openModalGallery(kaos.photos, 1, kaos.label)">
                                                 <img :src="kaos.photos[1]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                 <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20"></div>
@@ -622,7 +613,7 @@
                                     <!-- 3+ Foto -->
                                     <template x-if="(kaos.photos?.length || 0) >= 3">
                                         <div class="grid grid-cols-3 gap-1.5">
-                                            <div class="col-span-2 relative h-44 overflow-hidden rounded-[4px] cursor-pointer group"
+                                            <div class="col-span-2 relative h-44 overflow-hidden rounded-xs cursor-pointer group"
                                                  @click.stop="openModalGallery(kaos.photos, 0, kaos.label)">
                                                 <img :src="kaos.photos[0]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                 <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100">
@@ -632,12 +623,12 @@
                                                 </div>
                                             </div>
                                             <div class="flex flex-col gap-1.5">
-                                                <div class="relative h-[85px] overflow-hidden rounded-[4px] cursor-pointer group"
+                                                <div class="relative h-[85px] overflow-hidden rounded-xs cursor-pointer group"
                                                      @click.stop="openModalGallery(kaos.photos, 1, kaos.label)">
                                                     <img :src="kaos.photos[1]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                     <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20"></div>
                                                 </div>
-                                                <div class="relative h-[85px] overflow-hidden rounded-[4px] cursor-pointer group"
+                                                <div class="relative h-[85px] overflow-hidden rounded-xs cursor-pointer group"
                                                      @click.stop="openModalGallery(kaos.photos, 2, kaos.label)">
                                                     <img :src="kaos.photos[2]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                                                     <template x-if="kaos.photos.length > 3">
@@ -695,9 +686,9 @@
                         <input type="text" x-model="customSizeUserInput"
                                @keydown.enter.prevent="tambahUkuranKustom()"
                                placeholder="Tambah ukuran lain (mis: 4XL / Anak-M)"
-                               class="h-9 rounded-[8px] border border-grey-1 bg-white px-3 text-xs text-black placeholder:text-grey-2 focus:border-primary-1 focus:outline-none w-56">
+                               class="h-9 rounded-sm border border-grey-1 bg-white px-3 text-xs text-black placeholder:text-grey-2 focus:border-primary-1 focus:outline-none w-56">
                         <button type="button" @click="tambahUkuranKustom()"
-                                class="h-9 rounded-[8px] border border-primary-1 bg-white px-3.5 text-xs font-semibold text-primary-1 hover:bg-primary-3/30 transition-colors cursor-pointer">
+                                class="h-9 rounded-sm border border-primary-1 bg-white px-3.5 text-xs font-semibold text-primary-1 hover:bg-primary-3/30 transition-colors cursor-pointer">
                             + Tambah Ukuran
                         </button>
                     </div>
@@ -744,7 +735,7 @@
                             </span>
                         </div>
                         <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 text-xs font-medium text-black"
-                             x-text="pilihanPeserta || '—'">
+                             x-text="pilihanPeserta || 'â€”'">
                         </div>
                     </div>
 
@@ -757,11 +748,11 @@
                         </div>
                         <!-- Card Mini Tempat Wisata Terpilih -->
                         <div class="flex-1 w-full sm:max-w-sm rounded-xl border border-grey-1 bg-white p-4 shadow-xs">
-                            <h4 class="text-sm font-bold text-black" x-text="selectedWisataObj.nama ?? '—'"></h4>
-                            <img :src="selectedWisataObj.image ?? ''" class="mt-2 h-28 w-full rounded-[4px] object-cover">
+                            <h4 class="text-sm font-bold text-black" x-text="selectedWisataObj.nama ?? 'â€”'"></h4>
+                            <img :src="selectedWisataObj.image ?? ''" class="mt-2 h-28 w-full rounded-xs object-cover">
                             <div class="mt-3 space-y-1 text-[11px]">
-                                <p class="text-grey-deep" x-text="selectedWisataObj.lokasi ?? '—'"></p>
-                                <p class="font-semibold text-primary-1" x-text="selectedWisataObj.harga ? 'Harga: ' + selectedWisataObj.harga : ''"></p>
+                                <p class="text-grey-deep" x-text="selectedWisataObj.lokasi ?? 'â€”'"></p>
+                                <p class="font-semibold text-primary-1" x-text="selectedWisataObj.harga ? 'Cashback: ' + selectedWisataObj.harga : ''"></p>
                             </div>
                         </div>
                     </div>
@@ -776,8 +767,8 @@
                         <div class="flex flex-wrap items-center gap-4">
                             <!-- Card Kaos -->
                             <div class="rounded-xl border border-grey-1 bg-white p-3 text-center shadow-xs">
-                                <span class="text-xs font-bold text-black" x-text="selectedKaosObj.label ?? '—'"></span>
-                                <div class="mt-2 h-24 w-24 overflow-hidden rounded-[4px]">
+                                <span class="text-xs font-bold text-black" x-text="selectedKaosObj.label ?? 'â€”'"></span>
+                                <div class="mt-2 h-24 w-24 overflow-hidden rounded-xs">
                                     <img :src="selectedKaosObj.image ?? ''" class="h-full w-full object-cover">
                                 </div>
                             </div>
@@ -1112,16 +1103,21 @@ function votingApp() {
                     return {
                         id: p.id_paket,
                         nama: p.nama_destinasi,
-                        provinsi: (p.provinsi && p.provinsi !== '—') ? p.provinsi : '',
-                        kategori: (p.kategori && p.kategori !== '—') ? p.kategori : '',
-                        lokasi: p.lokasi ?? '—',
-                        jarakKm: parseFloat(p.jarak) || 0,
-                        jarak: (p.jarak ? p.jarak + ' Km' : '—'),
+                        provinsi: (p.provinsi && p.provinsi !== 'â€”') ? p.provinsi : '',
+                        kategori: (p.kategori && p.kategori !== 'â€”') ? p.kategori : '',
+                        lokasi: p.lokasi ?? 'â€”',
+                        jarakKm: (() => {
+                            const jm = String(p.jarak || '').trim().match(/^(\d+(?:[.,]\d+)?)\s*(km|kilometer|m|meter)?$/i);
+                            if (!jm) return parseFloat(p.jarak) || 0;
+                            const num = parseFloat(jm[1].replace(',', '.')) || 0;
+                            const u = (jm[2] || 'km').toLowerCase();
+                            return (u === 'm' || u === 'meter') ? (num / 1000) : num;
+                        })(),
+                        jarak: p.jarak ? (/^\d+([.,]\d+)?$/.test(String(p.jarak).trim()) ? p.jarak + ' Km' : p.jarak) : '—',
                         durasiHari: parseFloat(p.durasi_perjalanan) || 0,
-                        durasi: (p.durasi_perjalanan ? p.durasi_perjalanan + ' Jam' : '—'),
-                        dikunjungi: p.total_kunjungan ? p.total_kunjungan + ' kali' : '—',
+                        durasi: p.durasi_perjalanan ? (/^\d+([.,]\d+)?$/.test(String(p.durasi_perjalanan).trim()) ? p.durasi_perjalanan + ' Hari' : p.durasi_perjalanan) : '-',
                         benefit: p.benefit ? (Array.isArray(p.benefit) ? p.benefit : p.benefit.split(',').map(b => b.trim())) : [],
-                        harga: p.harga ? 'Rp ' + Number(p.harga).toLocaleString('id-ID') : '—',
+                        harga: p.harga ? 'Rp ' + Number(p.harga).toLocaleString('id-ID') : '-',
                         photos: photos,
                         image: photos[0] || defaultImg
                     };

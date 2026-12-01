@@ -20,7 +20,7 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
         lihatHasil(poll) {
             const votes = Array.isArray(poll.partisipasi) ? poll.partisipasi : [];
             const formatShortDate = (d) => {
-                if (!d) return '—';
+                if (!d) return 'â€”';
                 const dt = new Date(d);
                 if (isNaN(dt.getTime())) return d;
                 const dd = String(dt.getDate()).padStart(2, '0');
@@ -87,9 +87,13 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 ? String(wisataUtama.benefit).split(',').map(b => b.trim()).filter(Boolean)
                 : [];
 
-            const rawDurasi = wisataUtama && wisataUtama.durasi_perjalanan ? String(wisataUtama.durasi_perjalanan) : '';
+            const rawDurasi = wisataUtama && wisataUtama.durasi_perjalanan ? String(wisataUtama.durasi_perjalanan).trim() : '';
             const durasiFormatted = rawDurasi
-                ? (rawDurasi.toLowerCase().includes('jam') ? rawDurasi : rawDurasi + ' Jam')
+                ? (/^\d+([.,]\d+)?$/.test(rawDurasi) ? rawDurasi + ' Hari' : rawDurasi)
+                : '—';
+            const rawJarak = wisataUtama && wisataUtama.jarak ? String(wisataUtama.jarak).trim() : '';
+            const jarakFormatted = rawJarak
+                ? (/^\d+([.,]\d+)?$/.test(rawJarak) ? rawJarak + ' Km' : rawJarak)
                 : '—';
 
             this.activeHistoryItem = {
@@ -99,22 +103,21 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 participants: votes.length,
                 peserta_type: pesertaLabel,
                 kaos: {
-                    title: kaosUtama ? (kaosUtama.nama_desain || kaosUtama.nama_kaos || '—') : '—',
+                    title: kaosUtama ? (kaosUtama.nama_desain || kaosUtama.nama_kaos || 'â€”') : 'â€”',
                     image: kaosUtama ? (kaosUtama.foto_url || kaosUtama.foto_kaos || '') : '',
                     gallery: kaosGaleri
                 },
                 wisata: {
-                    title: wisataUtama ? wisataUtama.nama_destinasi : '—',
-                    kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : 'Wisata',
-                    provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : null,
+                    title: wisataUtama ? wisataUtama.nama_destinasi : 'â€”',
+                    kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : 'â€”',
+                    provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : 'â€”',
                     image: wisataUtama ? (wisataUtama.foto_url || wisataUtama.foto_destinasi || '') : '',
                     gallery: wisataGaleri,
-                    lokasi: wisataUtama ? (wisataUtama.lokasi || wisataUtama.provinsi || '—') : '—',
-                    jarak: wisataUtama && wisataUtama.jarak ? (String(wisataUtama.jarak).toLowerCase().includes('km') ? wisataUtama.jarak : wisataUtama.jarak + ' Km') : '—',
+                    lokasi: wisataUtama && wisataUtama.lokasi ? wisataUtama.lokasi : 'â€”',
+                    jarak: jarakFormatted,
                     durasi: durasiFormatted,
-                    dikunjungi: wisataUtama && wisataUtama.total_kunjungan ? wisataUtama.total_kunjungan : null,
                     benefits: benefitList,
-                    biaya: (wisataUtama && wisataUtama.harga) ? ('Rp ' + Number(wisataUtama.harga).toLocaleString('id-ID')) : '—'
+                    cashback: (wisataUtama && wisataUtama.harga) ? ('Rp ' + Number(wisataUtama.harga).toLocaleString('id-ID')) : 'â€”'
                 }
             };
             this.showResultModal = true;
@@ -128,11 +131,14 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 const semua = json.data ?? [];
                 const latestAktif = semua.find(p => {
                     if (p.status !== 'aktif') return false;
-                    if (p.tanggal_mulai) {
-                        const startT = (p.config && p.config.start_time) ? String(p.config.start_time).slice(0, 5) : '00:00';
-                        const startMs = new Date(p.tanggal_mulai + 'T' + startT + ':00+07:00').getTime();
-                        if (!isNaN(startMs) && Date.now() < startMs) return false;
-                    }
+                    // cek sudah dimulai
+                    const startT = (p.config && p.config.start_time) ? String(p.config.start_time).slice(0, 5) : '00:00';
+                    const startMs = new Date(p.tanggal_mulai + 'T' + startT + ':00+07:00').getTime();
+                    if (!isNaN(startMs) && Date.now() < startMs) return false;
+                    // cek belum selesai
+                    const endT = (p.config && p.config.end_time) ? String(p.config.end_time).slice(0, 5) : '23:59';
+                    const endMs = new Date(p.tanggal_selesai + 'T' + endT + ':00+07:00').getTime();
+                    if (!isNaN(endMs) && Date.now() > endMs) return false;
                     return true;
                 }) ?? null;
                 let displayPoll = latestAktif;
@@ -193,6 +199,15 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
             this.loadingRiwayat = false;
         },
 
+        isPollingBelumDimulai() {
+            if (!this.pollingAktif || this.pollingAktif.status !== 'aktif') return false;
+            const p = this.pollingAktif;
+            if (!p.tanggal_mulai) return false;
+            const startT = (p.config && p.config.start_time) ? String(p.config.start_time).slice(0, 5) : '00:00';
+            const startMs = new Date(p.tanggal_mulai + 'T' + startT + ':00+07:00').getTime();
+            return !isNaN(startMs) && Date.now() < startMs;
+        },
+
         startCountdown(tanggalSelesai, endTime = '23:59') {
             const safeTime = (endTime && /^\d{2}:\d{2}/.test(endTime)) ? endTime.slice(0, 5) : '23:59';
             const target = new Date(tanggalSelesai + 'T' + safeTime + ':00+07:00');
@@ -217,10 +232,10 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
             const locale = 'id-ID';
             try {
                 return new Date(mulai).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
-                    + ' – '
+                    + ' \u2013 '
                     + new Date(selesai).toLocaleDateString(locale, opts);
             } catch(e) {
-                return mulai + ' – ' + selesai;
+                return mulai + ' \u2013 ' + selesai;
             }
         }
     };
@@ -243,7 +258,7 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                     x-text="(pollingAktif && (pollingAktif.status !== 'aktif' || countdown === 'Selesai')) ? 'Hasil Voting' : 'Polling Aktif'">Polling Aktif</h2>
 
                 <!-- Loading Skeleton -->
-                <div x-show="loading" class="flex h-[420px] animate-pulse flex-col justify-between rounded-2xl border-2 border-grey-1 bg-white p-6 shadow-type-1">
+                <div x-show="loading" class="flex h-[420px] animate-pulse flex-col justify-between rounded-2xl border-2 border-grey-1 bg-white p-6 shadow-card">
                     <div class="space-y-4">
                         <div class="flex items-start justify-between gap-4">
                             <div class="h-6 w-48 rounded-lg bg-gray-200"></div>
@@ -307,35 +322,35 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                             Anda belum mengikuti polling ini. Segera tekan tombol "Ikuti Voting" untuk memberikan suara Anda.
                         </div>
 
-                        <!-- 3. Tiga Metric Box (Periode, Partisipan/Suara Masuk, Status) -->
+                        <!-- 3. Tiga Metric Box (Periode, Suara Masuk, Status) -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                             <!-- Periode -->
                             <x-card variant="info-box" class="flex min-h-[84px] sm:h-[102px] flex-col justify-center gap-2 px-4 py-3">
-                                <div class="flex items-center gap-1.5 text-xs font-semibold text-primary-1">
+                                <div class="card-sub-label flex items-center gap-1.5">
                                     <x-solar-calendar-linear class="h-4 w-4 shrink-0 text-primary-1" />
                                     <span>Periode</span>
                                 </div>
-                                <p class="text-xs font-bold text-black truncate"
+                                <p class="card-sub-value truncate"
                                    x-text="formatDateRange(pollingAktif.tanggal_mulai, pollingAktif.tanggal_selesai)"></p>
                             </x-card>
 
-                            <!-- Partisipan / Suara Masuk -->
+                            <!-- Suara Masuk -->
                             <x-card variant="info-box" class="flex min-h-[84px] sm:h-[102px] flex-col justify-center gap-2 px-4 py-3">
-                                <div class="flex items-center gap-1.5 text-xs font-semibold text-primary-1">
+                                <div class="card-sub-label flex items-center gap-1.5">
                                     <x-solar-users-group-two-rounded-linear class="h-4 w-4 shrink-0 text-primary-1" />
-                                    <span x-text="(pollingAktif.status === 'aktif' && countdown === 'Selesai') ? 'Suara Masuk' : 'Partisipan'">Partisipan</span>
+                                    <span>Suara Masuk</span>
                                 </div>
-                                <p class="text-sm font-bold text-black" x-text="pollingAktif.partisipan_count ?? (pollingAktif.partisipasi ? pollingAktif.partisipasi.length : '—')"></p>
+                                <p class="card-sub-value" x-text="pollingAktif.partisipan_count ?? (pollingAktif.partisipasi ? pollingAktif.partisipasi.length : '-')"></p>
                             </x-card>
 
                             <!-- Status -->
                             <x-card variant="info-box" class="flex min-h-[84px] sm:h-[102px] flex-col justify-center gap-2 px-4 py-3">
-                                <div class="flex items-center gap-1.5 text-xs font-semibold text-primary-1">
+                                <div class="card-sub-label flex items-center gap-1.5">
                                     <x-solar-clock-circle-linear class="h-4 w-4 shrink-0 text-primary-1" />
                                     <span>Status</span>
                                 </div>
-                                <p class="text-xs font-bold text-black truncate"
-                                   x-text="pollingAktif.status !== 'aktif' ? 'Hasil diumumkan' : (countdown === 'Selesai' ? 'Sedang diproses' : (sudahVote ? 'Sudah mengikuti' : 'Belum mengikuti'))"></p>
+                                <p class="card-sub-value truncate"
+                                   x-text="pollingAktif.status !== 'aktif' ? 'Hasil diumumkan' : (countdown === 'Selesai' ? 'Sedang diproses' : (isPollingBelumDimulai() ? 'Belum dimulai' : (sudahVote ? 'Sudah mengikuti' : 'Belum mengikuti')))"></p>
                             </x-card>
                         </div>
 
@@ -366,19 +381,26 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                             </div>
 
                             <!-- Kondisi B: Aktif & Sudah Vote -->
-                            <div x-show="countdown !== 'Selesai' && pollingAktif.status === 'aktif' && sudahVote" x-cloak
+                            <div x-show="countdown !== 'Selesai' && pollingAktif.status === 'aktif' && !isPollingBelumDimulai() && sudahVote" x-cloak
                                  class="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-success">
                                 <x-solar-check-circle-linear class="h-5 w-5 shrink-0" />
                                 <span>Anda sudah memberikan suara</span>
                             </div>
 
                             <!-- Kondisi C: Aktif & Belum Vote -->
-                            <a x-show="countdown !== 'Selesai' && pollingAktif.status === 'aktif' && !sudahVote"
+                            <a x-show="countdown !== 'Selesai' && pollingAktif.status === 'aktif' && !isPollingBelumDimulai() && !sudahVote"
                                :href="'{{ route('voting') }}?periode=' + (pollingAktif ? pollingAktif.id_periode : '')"
                                class="btn-gradient w-full px-8 py-3.5 text-sm">
                                 <x-solar-arrow-right-linear class="h-4 w-4" />
                                 <span>Ikuti Voting</span>
                             </a>
+
+                            <!-- Kondisi D: Aktif tapi belum dimulai -->
+                            <div x-show="pollingAktif.status === 'aktif' && isPollingBelumDimulai()" x-cloak
+                                 class="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-grey-deep">
+                                <x-solar-clock-circle-linear class="h-5 w-5 shrink-0" />
+                                <span>Voting dibuka sesuai jadwal</span>
+                            </div>
                         </div>
                 </x-card>
 

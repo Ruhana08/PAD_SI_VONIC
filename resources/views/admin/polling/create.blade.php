@@ -16,7 +16,18 @@
   const registerPollForm = () => {
     if (typeof Alpine === 'undefined') return;
     Alpine.data('pollForm', () => ({
-      step: 1,
+      step: {{ Js::from(!empty($isContentLocked) ? 3 : 1) }},
+      isContentLocked: {{ Js::from((bool) ($isContentLocked ?? false)) }},
+      editStatusTampil: {{ Js::from($editStatusTampil ?? 'Draft') }},
+      isEditingPublished: {{ Js::from(in_array($editStatusTampil ?? 'Draft', ['Terjadwal', 'Aktif'], true)) }},
+      occupiedRanges: {{ Js::from($occupiedRanges ?? []) }},
+      todayStr: {{ Js::from(now('Asia/Jakarta')->toDateString()) }},
+      startDateInput: '',
+      endDateInput: '',
+      calendarError: '',
+      initialSnapshot: '',
+      hasFileChanges: false,
+      _fp: null,
       uid: 100,
       errors: [],
       action: 'draft',
@@ -76,7 +87,7 @@
           title: '',
           description: '',
           start: { time: '00:00', date: '' },
-          end:   { time: '00:00', date: '' },
+          end:   { time: '23:59', date: '' },
         },
         peserta: {
           question: '',
@@ -102,7 +113,6 @@
               lama: '',
               biaya: '',
               rating: '',
-              dikunjungi: 0,
               benefits: [],
               benefitInput: '',
               description: '',
@@ -140,9 +150,180 @@
 
       init() {
         window.__pollFormScope = this.form;
+        this.startDateInput = this.formatDisplayDate(this.form.identity.start.date);
+        this.endDateInput   = this.formatDisplayDate(this.form.identity.end.date);
+        this.initialSnapshot = this.payload();
         this.$watch('form', () => { this.dirty = true }, { deep: true });
+        this.$watch('step', (val) => {
+          if (val === 3) {
+            this.$nextTick(() => this.initCalendar());
+          }
+        });
+        if (this.step === 3) {
+          this.$nextTick(() => this.initCalendar());
+        }
         window.addEventListener('beforeunload', (e) => {
-          if (this.dirty && !this.leaving) { e.preventDefault(); e.returnValue = ''; }
+          if (this.hasChanges && !this.leaving) { e.preventDefault(); e.returnValue = ''; }
+        });
+      },
+
+      get hasChanges() {
+        return this.hasFileChanges || (this.initialSnapshot !== '' && this.payload() !== this.initialSnapshot);
+      },
+
+      onDateInputType() {
+        const sVal = this.startDateInput.trim();
+        const eVal = this.endDateInput.trim();
+        const sParsed = this.parseTypedDate(sVal);
+        const eParsed = this.parseTypedDate(eVal);
+        if ((!sVal || sParsed) && (!eVal || eParsed)) {
+          this.syncCalendarFromInputs();
+        } else if (sParsed && !eVal) {
+          this.syncCalendarFromInputs();
+        }
+      },
+
+      formatDisplayDate(ymd) {
+        if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
+        const [y, m, d] = ymd.split('-');
+        return `${d}/${m}/${y}`;
+      },
+
+      parseTypedDate(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return null;
+        let y, m, d;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+          [y, m, d] = s.split('-').map(Number);
+        } else if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}$/.test(s)) {
+          const parts = s.split(/[\/\-]/).map(Number);
+          d = parts[0]; m = parts[1]; y = parts[2];
+        } else {
+          return null;
+        }
+        const dt = new Date(y, m - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+        return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      },
+
+      hasDateConflict(startYmd, endYmd) {
+        if (!startYmd || !endYmd) return null;
+        return this.occupiedRanges.find(r => r.from <= endYmd && r.to >= startYmd) || null;
+      },
+
+      syncCalendarFromInputs() {
+        this.calendarError = '';
+        const s = this.isContentLocked ? this.form.identity.start.date : this.parseTypedDate(this.startDateInput);
+        const e = this.parseTypedDate(this.endDateInput);
+
+        if (!this.isContentLocked && this.startDateInput.trim() && !s) {
+          this.calendarError = 'Format Tanggal Mulai tidak valid. Gunakan DD/MM/YYYY (contoh: 05/12/2026).';
+          return;
+        }
+        if (this.endDateInput.trim() && !e) {
+          this.calendarError = 'Format Tanggal Selesai tidak valid. Gunakan DD/MM/YYYY (contoh: 07/12/2026).';
+          return;
+        }
+        if (!this.isContentLocked && s && s < this.todayStr) {
+          this.calendarError = 'Tanggal mulai tidak boleh berada di masa lalu.';
+          return;
+        }
+        if (s && e && e < s) {
+          this.calendarError = 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
+          return;
+        }
+        if (s && e) {
+          const conflict = this.hasDateConflict(s, e);
+          if (conflict) {
+            this.calendarError = `Rentang tanggal bertabrakan dengan "${conflict.title}" (${this.formatDisplayDate(conflict.from)} - ${this.formatDisplayDate(conflict.to)}).`;
+            return;
+          }
+          this.form.identity.start.date = s;
+          this.form.identity.end.date   = e;
+          if (this._fp) {
+            this._fp.setDate([s, e], false);
+          }
+        } else if (s && !this.endDateInput.trim()) {
+          this.form.identity.start.date = s;
+          this.form.identity.end.date   = '';
+          if (this._fp) {
+            this._fp.setDate([s], false);
+          }
+        }
+      },
+
+      initCalendar() {
+        const el = this.$refs.calendarContainer;
+        if (!el) return;
+        if (typeof window.flatpickr !== 'function') {
+          setTimeout(() => this.initCalendar(), 60);
+          return;
+        }
+        if (this._fp) {
+          this._fp.destroy();
+          this._fp = null;
+        }
+        const initialDates = [];
+        if (this.form.identity.start.date) initialDates.push(this.form.identity.start.date);
+        if (this.form.identity.end.date)   initialDates.push(this.form.identity.end.date);
+
+        this._fp = window.flatpickr(el, {
+          inline: true,
+          mode: 'range',
+          dateFormat: 'Y-m-d',
+          locale: window.FlatpickrIndonesian || 'default',
+          minDate: this.isContentLocked ? (this.form.identity.start.date || this.todayStr) : this.todayStr,
+          disable: this.occupiedRanges.map(r => ({ from: r.from, to: r.to })),
+          defaultDate: initialDates,
+          onChange: (selectedDates, _dateStr, instance) => {
+            this.calendarError = '';
+            if (this.isContentLocked) {
+              const picked = selectedDates[selectedDates.length - 1];
+              if (!picked) return;
+              const pickedYmd = instance.formatDate(picked, 'Y-m-d');
+              const fixedStart = this.form.identity.start.date;
+              if (pickedYmd < this.todayStr || pickedYmd < fixedStart) {
+                this.calendarError = 'Tanggal selesai tidak boleh lebih awal dari hari ini atau tanggal mulai.';
+                instance.setDate([fixedStart, this.form.identity.end.date || fixedStart], false);
+                return;
+              }
+              const conflict = this.hasDateConflict(fixedStart, pickedYmd);
+              if (conflict) {
+                this.calendarError = `Rentang tanggal bertabrakan dengan "${conflict.title}".`;
+                instance.setDate([fixedStart, this.form.identity.end.date || fixedStart], false);
+                return;
+              }
+              this.form.identity.end.date = pickedYmd;
+              this.endDateInput = this.formatDisplayDate(pickedYmd);
+              instance.setDate([fixedStart, pickedYmd], false);
+              return;
+            }
+
+            if (selectedDates.length === 1) {
+              const sYmd = instance.formatDate(selectedDates[0], 'Y-m-d');
+              this.form.identity.start.date = sYmd;
+              this.form.identity.end.date   = sYmd;
+              this.startDateInput = this.formatDisplayDate(sYmd);
+              this.endDateInput   = this.formatDisplayDate(sYmd);
+            } else if (selectedDates.length === 2) {
+              const sYmd = instance.formatDate(selectedDates[0], 'Y-m-d');
+              const eYmd = instance.formatDate(selectedDates[1], 'Y-m-d');
+              const conflict = this.hasDateConflict(sYmd, eYmd);
+              if (conflict) {
+                this.calendarError = `Rentang tanggal melewati jadwal "${conflict.title}" (${this.formatDisplayDate(conflict.from)} - ${this.formatDisplayDate(conflict.to)}).`;
+                instance.clear();
+                this.form.identity.start.date = '';
+                this.form.identity.end.date   = '';
+                this.startDateInput = '';
+                this.endDateInput   = '';
+                return;
+              }
+              this.form.identity.start.date = sYmd;
+              this.form.identity.end.date   = eYmd;
+              this.startDateInput = this.formatDisplayDate(sYmd);
+              this.endDateInput   = this.formatDisplayDate(eYmd);
+            }
+          }
         });
       },
 
@@ -235,12 +416,24 @@
         return f;
       },
 
+      dropFileToInput(dropEvent, inputEl, callback) {
+        const file = dropEvent.dataTransfer?.files?.[0];
+        if (!file || !inputEl) return;
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          inputEl.files = dt.files;
+        } catch (err) {}
+        callback({ target: inputEl });
+      },
+
       // Foto Wisata (Maks 3 per destinasi, maks 2MB)
       pickWisataPhoto(o, pIdx, e) {
         const idx = this.form.wisata.options.indexOf(o) + 1;
         const f = this.validateImageFile(e, 'Foto Tempat Wisata (Opsi ' + idx + ', Slot ' + (pIdx + 1) + ')');
         if (f) {
           o.photos[pIdx].preview = URL.createObjectURL(f);
+          this.hasFileChanges = true;
         } else {
           o.photos[pIdx].preview = '';
         }
@@ -248,6 +441,7 @@
       removeWisataPhoto(o, pIdx) {
         o.photos[pIdx].preview = '';
         if (Array.isArray(o.existing_photos)) o.existing_photos[pIdx] = '';
+        this.hasFileChanges = true;
       },
 
       // Kaos Dinamis & Foto (Maks 3 per desain)
@@ -289,6 +483,7 @@
         const f = this.validateImageFile(e, 'Foto Desain Kaos (Opsi ' + idx + ', Slot ' + (pIdx + 1) + ')');
         if (f) {
           o.photos[pIdx].preview = URL.createObjectURL(f);
+          this.hasFileChanges = true;
         } else {
           o.photos[pIdx].preview = '';
         }
@@ -296,11 +491,13 @@
       removeKaosPhoto(o, pIdx) {
         o.photos[pIdx].preview = '';
         if (Array.isArray(o.existing_photos)) o.existing_photos[pIdx] = '';
+        this.hasFileChanges = true;
       },
       pickChartImage(e) {
         const f = this.validateImageFile(e, 'Gambar Size Chart');
         if (f) {
           this.form.kaos.chart_image_preview = URL.createObjectURL(f);
+          this.hasFileChanges = true;
         } else {
           this.form.kaos.chart_image_preview = '';
         }
@@ -308,11 +505,35 @@
       removeChartImage() {
         this.form.kaos.chart_image_preview = '';
         this.form.kaos.chart_image = '';
+        this.hasFileChanges = true;
       },
 
       // Validasi Form (Semua field wajib kecuali deskripsi yang opsional)
       validate(mode) {
         const f = this.form, e = [];
+
+        if (this.calendarError) {
+          e.push({ step: 3, msg: this.calendarError });
+        }
+
+        // Khusus edit polling Aktif: hanya validasi batas waktu selesai
+        if (this.isContentLocked) {
+          if (!f.identity.end.date) {
+            e.push({ step: 3, msg: 'Tanggal selesai voting wajib ditentukan.' });
+          } else {
+            const endTime = f.identity.end.time || '23:59';
+            const endDt   = new Date(f.identity.end.date + 'T' + endTime + ':00+07:00');
+            if (isNaN(endDt.getTime()) || endDt.getTime() <= Date.now()) {
+              e.push({ step: 3, msg: 'Waktu selesai polling harus lebih lambat dari waktu saat ini.' });
+            }
+            const conflict = this.hasDateConflict(f.identity.start.date, f.identity.end.date);
+            if (conflict) {
+              e.push({ step: 3, msg: `Rentang tanggal bertabrakan dengan "${conflict.title}".` });
+            }
+          }
+          return e;
+        }
+
         if (this.fileError) {
           e.push({ step: 2, msg: this.fileError });
         }
@@ -322,32 +543,33 @@
 
         if (f.identity.start.date && f.identity.end.date) {
           const startStr = f.identity.start.date + 'T' + (f.identity.start.time || '00:00') + ':00+07:00';
-          const endStr   = f.identity.end.date + 'T' + (f.identity.end.time || '00:00') + ':00+07:00';
+          const endStr   = f.identity.end.date + 'T' + (f.identity.end.time || '23:59') + ':00+07:00';
           const startDt  = new Date(startStr);
           const endDt    = new Date(endStr);
           if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) {
-            e.push({ step: 1, msg: 'Format tanggal atau waktu mulai/selesai tidak valid.' });
+            e.push({ step: 3, msg: 'Format tanggal atau waktu mulai/selesai tidak valid.' });
           } else if (endDt.getTime() <= startDt.getTime()) {
-            e.push({ step: 1, msg: 'Waktu selesai polling harus lebih lambat dari waktu mulai polling.' });
+            e.push({ step: 3, msg: 'Waktu selesai polling harus lebih lambat dari waktu mulai polling.' });
           }
         }
 
         if (mode === 'draft') return e;
 
-        // Validasi strict waktu mulai & selesai saat Post Polling (harus > waktu saat ini)
+        // Validasi strict waktu mulai & selesai saat Jadwalkan (Tahap 3)
         if (!f.identity.start.date || !f.identity.end.date) {
-          e.push({ step: 1, msg: 'Tanggal mulai dan tanggal selesai voting wajib ditentukan.' });
+          e.push({ step: 3, msg: 'Tanggal mulai dan tanggal selesai voting wajib dipilih pada Tahap 3 (Waktu & Jadwal).' });
         } else {
-          const startTime = f.identity.start.time || '00:00';
-          const endTime   = f.identity.end.time || '00:00';
-          const startDt   = new Date(f.identity.start.date + 'T' + startTime + ':00+07:00');
-          const endDt     = new Date(f.identity.end.date + 'T' + endTime + ':00+07:00');
-          const nowMs     = Date.now();
-          if (!isNaN(startDt.getTime()) && startDt.getTime() <= nowMs) {
-            e.push({ step: 1, msg: 'Waktu mulai polling (' + f.identity.start.date + ' ' + startTime + ' WIB) sudah terlewat atau sama dengan waktu saat ini.' });
+          if (f.identity.start.date < this.todayStr) {
+            e.push({ step: 3, msg: 'Tanggal mulai tidak boleh berada di masa lalu.' });
           }
-          if (!isNaN(endDt.getTime()) && endDt.getTime() <= nowMs) {
-            e.push({ step: 1, msg: 'Waktu selesai polling (' + f.identity.end.date + ' ' + endTime + ' WIB) sudah terlewat atau sama dengan waktu saat ini.' });
+          const endTime = f.identity.end.time || '23:59';
+          const endDt   = new Date(f.identity.end.date + 'T' + endTime + ':00+07:00');
+          if (!isNaN(endDt.getTime()) && endDt.getTime() <= Date.now()) {
+            e.push({ step: 3, msg: 'Waktu selesai polling (' + this.formatDisplayDate(f.identity.end.date) + ' ' + endTime + ' WIB) sudah terlewat atau sama dengan waktu saat ini.' });
+          }
+          const conflict = this.hasDateConflict(f.identity.start.date, f.identity.end.date);
+          if (conflict) {
+            e.push({ step: 3, msg: `Rentang tanggal bertabrakan dengan "${conflict.title}". Pilih tanggal lain.` });
           }
         }
 
@@ -374,12 +596,31 @@
             if (!o.label || !o.label.trim()) e.push({ step: 2, msg: 'Pilih Kategori Wisata pada Tempat Wisata Opsi ' + no + '.' });
             if (!o.lokasi || !o.lokasi.trim()) e.push({ step: 2, msg: 'Lengkapi Alamat pada Tempat Wisata Opsi ' + no + '.' });
             if (!o.provinsi || !o.provinsi.trim()) e.push({ step: 2, msg: 'Pilih Provinsi pada Tempat Wisata Opsi ' + no + '.' });
-            if (o.jarak === '' || o.jarak === null || o.jarak === undefined || Number(o.jarak) < 0) {
-              e.push({ step: 2, msg: 'Lengkapi Jarak (Km) pada Tempat Wisata Opsi ' + no + '.' });
+            const jarakVal = String(o.jarak ?? '').trim();
+            const jarakRegex = /^(\d+(?:[.,]\d{1,2})?)\s*(km|kilometer|m|meter)?$/i;
+            if (!jarakVal) {
+              e.push({ step: 2, msg: 'Lengkapi Jarak pada Tempat Wisata Opsi ' + no + '.' });
+            } else if (!jarakRegex.test(jarakVal)) {
+              e.push({ step: 2, msg: 'Format Jarak pada Tempat Wisata Opsi ' + no + ' harus berupa angka + satuan m/meter atau km/kilometer (contoh: 120 Km atau 500 m).' });
+            } else {
+              const jm = jarakVal.match(jarakRegex);
+              const jNum = parseFloat(jm[1].replace(',', '.'));
+              const jUnit = (jm[2] || 'km').toLowerCase();
+              const jInKm = (jUnit === 'm' || jUnit === 'meter') ? (jNum / 1000) : jNum;
+              if (jInKm > 9999) {
+                e.push({ step: 2, msg: 'Jarak pada Tempat Wisata Opsi ' + no + ' maksimal 9999 Km.' });
+              }
             }
-            if (!o.lama || !o.lama.trim()) e.push({ step: 2, msg: 'Lengkapi Durasi Perjalanan pada Tempat Wisata Opsi ' + no + '.' });
-            if (o.biaya === '' || o.biaya === null || o.biaya === undefined || Number(o.biaya) < 0) {
-              e.push({ step: 2, msg: 'Lengkapi Cashback (Rp) pada Tempat Wisata Opsi ' + no + '.' });
+            const lamaVal = String(o.lama ?? '').trim();
+            if (!lamaVal || !/^\d+$/.test(lamaVal)) {
+              e.push({ step: 2, msg: 'Lengkapi Lama Perjalanan (Hari) dengan angka bulat pada Tempat Wisata Opsi ' + no + '.' });
+            } else if (Number(lamaVal) < 1 || Number(lamaVal) > 365) {
+              e.push({ step: 2, msg: 'Lama Perjalanan pada Tempat Wisata Opsi ' + no + ' harus antara 1 sampai 365 Hari.' });
+            }
+            if (o.biaya === '' || o.biaya === null || o.biaya === undefined || !/^\d+$/.test(String(o.biaya).trim())) {
+              e.push({ step: 2, msg: 'Lengkapi Cashback (Rp) dengan angka bulat pada Tempat Wisata Opsi ' + no + '.' });
+            } else if (Number(o.biaya) > 100000000) {
+              e.push({ step: 2, msg: 'Cashback (Rp) pada Tempat Wisata Opsi ' + no + ' maksimal Rp 100.000.000.' });
             }
             if (!Array.isArray(o.benefits) || o.benefits.length < 1) {
               e.push({ step: 2, msg: 'Tambahkan minimal 1 Fasilitas pada Tempat Wisata Opsi ' + no + '.' });
@@ -463,6 +704,10 @@
       },
 
       askCancel() {
+        if (!this.hasChanges) {
+          this.confirmCancel();
+          return;
+        }
         this.modal = 'cancel';
       },
       resetForm() {
@@ -470,12 +715,16 @@
       },
       confirmResetForm() {
         this.modal = null;
+        this.startDateInput = '';
+        this.endDateInput = '';
+        this.calendarError = '';
+        if (this._fp) this._fp.clear();
         this.form = {
           identity: {
             title: '',
             description: '',
             start: { time: '00:00', date: '' },
-            end:   { time: '00:00', date: '' },
+            end:   { time: '23:59', date: '' },
           },
           peserta: {
             question: '',
@@ -590,12 +839,12 @@
           <h1 class="text-2xl font-bold tracking-tight text-black">Form Pembuatan Polling</h1>
         </div>
 
-        {{-- Segmented Controller Step 1 & Step 2 --}}
-        <div class="inline-flex rounded-xl bg-gray-100 p-1 border border-grey-1 shadow-xs shrink-0">
+        {{-- Segmented Controller Step 1, Step 2 & Step 3 --}}
+        <div class="inline-flex flex-wrap rounded-xl bg-gray-100 p-1 border border-grey-1 shadow-xs shrink-0">
           <button type="button"
                   @click="step = 1"
                   :class="step === 1 ? 'bg-primary-1 text-white shadow-sm font-bold' : 'text-grey-deep hover:text-black font-semibold'"
-                  class="flex h-9 items-center gap-2 rounded-lg px-4 text-xs transition-all cursor-pointer">
+                  class="flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs transition-all cursor-pointer">
             <span class="flex h-5 w-5 items-center justify-center rounded-full text-xs"
                   :class="step === 1 ? 'bg-white/20 text-white' : 'bg-gray-200 text-grey-deep'">1</span>
             <span>Identitas Polling</span>
@@ -604,10 +853,19 @@
           <button type="button"
                   @click="step = 2"
                   :class="step === 2 ? 'bg-primary-1 text-white shadow-sm font-bold' : 'text-grey-deep hover:text-black font-semibold'"
-                  class="flex h-9 items-center gap-2 rounded-lg px-4 text-xs transition-all cursor-pointer">
+                  class="flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs transition-all cursor-pointer">
             <span class="flex h-5 w-5 items-center justify-center rounded-full text-xs"
                   :class="step === 2 ? 'bg-white/20 text-white' : 'bg-gray-200 text-grey-deep'">2</span>
             <span>Kategori</span>
+          </button>
+
+          <button type="button"
+                  @click="step = 3"
+                  :class="step === 3 ? 'bg-primary-1 text-white shadow-sm font-bold' : 'text-grey-deep hover:text-black font-semibold'"
+                  class="flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs transition-all cursor-pointer">
+            <span class="flex h-5 w-5 items-center justify-center rounded-full text-xs"
+                  :class="step === 3 ? 'bg-white/20 text-white' : 'bg-gray-200 text-grey-deep'">3</span>
+            <span>Waktu &amp; Jadwal</span>
           </button>
         </div>
       </div>
@@ -635,20 +893,26 @@
       {{-- Floating Toast Error Gambar agar langsung terlihat saat berada di Step 2 --}}
       <div x-show="fileError" x-cloak
            x-transition
-           class="fixed top-6 right-6 z-50 max-w-md rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-xs font-semibold text-danger shadow-toast flex items-start gap-2.5">
+           class="fixed top-6 right-6 z-50 max-w-md rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-xs font-semibold text-danger shadow-modal flex items-start gap-2.5">
         <x-solar-danger-triangle-bold class="h-4 w-4 shrink-0 mt-0.5" />
         <span x-text="fileError" class="flex-1 leading-relaxed"></span>
         <button type="button" @click="fileError = ''" class="text-danger hover:opacity-70 cursor-pointer text-base leading-none">&times;</button>
       </div>
 
       {{-- ============================================================
-           TAHAP 1: IDENTITAS & WAKTU POLLING
+           TAHAP 1: IDENTITAS POLLING
            ============================================================ --}}
       <div x-show="step === 1" x-cloak class="space-y-6">
+        <template x-if="isContentLocked">
+          <div class="rounded-xl border border-primary-1/20 bg-primary-3/40 p-4 text-xs text-primary-1 font-medium">
+            Polling ini sedang <strong>Aktif</strong>. Judul, deskripsi, dan seluruh opsi dikunci agar suara yang masuk tetap valid. Silakan buka <strong>Tahap 3 (Waktu &amp; Jadwal)</strong> untuk memperpanjang batas waktu selesai.
+          </div>
+        </template>
+
         <x-card variant="panel" class="p-7">
           <div class="border-b border-grey-1 pb-4">
             <h2 class="text-base font-bold text-black">Informasi Umum Polling</h2>
-            <p class="mt-0.5 text-xs text-grey-2">Tentukan judul kegiatan, petunjuk pemilih, dan rentang waktu pelaksanaan.</p>
+            <p class="mt-0.5 text-xs text-grey-2">Tentukan judul kegiatan dan petunjuk singkat untuk pemilih.</p>
           </div>
 
           <div class="mt-6 space-y-5">
@@ -658,7 +922,8 @@
                 <label class="{{ $label }} mb-0">Judul Kegiatan Polling</label>
                 <span class="text-[11px] text-grey-2" x-text="(form.identity.title || '').length + '/100'"></span>
               </div>
-              <input type="text" x-model="form.identity.title" maxlength="100" class="{{ $input }}"
+              <input type="text" x-model="form.identity.title" maxlength="100" :disabled="isContentLocked"
+                     class="{{ $input }} disabled:bg-gray-100 disabled:text-grey-deep"
                      placeholder="Tuliskan judul kegiatan (maks. 100 karakter)...">
             </div>
 
@@ -668,52 +933,10 @@
                 <label class="{{ $label }} mb-0">Deskripsi dan Info Tambahan <span class="text-grey-2 font-normal">(opsional)</span></label>
                 <span class="text-[11px] text-grey-2" x-text="(form.identity.description || '').length + '/300'"></span>
               </div>
-              <textarea x-model="form.identity.description" maxlength="300" rows="3" class="{{ $input }} resize-none"
+              <textarea x-model="form.identity.description" maxlength="300" rows="3" :disabled="isContentLocked"
+                        class="{{ $input }} resize-none disabled:bg-gray-100 disabled:text-grey-deep"
                         placeholder="Tuliskan latar belakang kegiatan, ketentuan pemilihan, atau catatan penting (maks. 300 karakter)..."></textarea>
             </div>
-
-            {{-- Durasi Pelaksanaan --}}
-            <div class="pt-2">
-              <label class="{{ $label }}">Jadwal & Batas Waktu Pelaksanaan</label>
-              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {{-- Waktu Mulai --}}
-                <div class="rounded-xl border border-grey-1 bg-gray-50/60 p-4">
-                  <div class="flex items-center gap-2 text-xs font-bold text-primary-1 mb-3">
-                    <x-solar-calendar-linear class="h-4 w-4" />
-                    <span>Waktu Mulai Voting</span>
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <span class="block text-xs text-grey-deep mb-1">Tanggal Mulai</span>
-                      <x-datepicker x-model="form.identity.start.date" placeholder="Pilih tanggal mulai" />
-                    </div>
-                    <div>
-                      <span class="block text-xs text-grey-deep mb-1">Jam (WIB)</span>
-                      <x-timepicker x-model="form.identity.start.time" placeholder="00:00" />
-                    </div>
-                  </div>
-                </div>
-
-                {{-- Waktu Selesai --}}
-                <div class="rounded-xl border border-grey-1 bg-gray-50/60 p-4">
-                  <div class="flex items-center gap-2 text-xs font-bold text-danger mb-3">
-                    <x-solar-clock-circle-linear class="h-4 w-4" />
-                    <span>Waktu Selesai Voting</span>
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <span class="block text-xs text-grey-deep mb-1">Tanggal Selesai</span>
-                      <x-datepicker x-model="form.identity.end.date" placeholder="Pilih tanggal selesai" />
-                    </div>
-                    <div>
-                      <span class="block text-xs text-grey-deep mb-1">Jam (WIB)</span>
-                      <x-timepicker x-model="form.identity.end.time" placeholder="00:00" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
           </div>
 
           {{-- Navigasi Lanjut ke Tahap 2 --}}
@@ -730,6 +953,13 @@
            TAHAP 2: KATEGORI & OPSI JAWABAN
            ============================================================ --}}
       <div x-show="step === 2" x-cloak class="space-y-6">
+        <template x-if="isContentLocked">
+          <div class="rounded-xl border border-primary-1/20 bg-primary-3/40 p-4 text-xs text-primary-1 font-medium">
+            Polling ini sedang <strong>Aktif</strong>. Seluruh kategori dan opsi pilihan dikunci agar suara yang masuk tetap valid.
+          </div>
+        </template>
+
+        <div class="space-y-6" :class="isContentLocked ? 'opacity-65 pointer-events-none select-none' : ''">
 
         {{-- 1. KATEGORI ROMBONGAN PESERTA --}}
         <x-card variant="panel" class="p-6">
@@ -928,19 +1158,24 @@
                   </div>
                 </div>
 
-                {{--Info Jarak, Durasi & Cashback--}}
+                {{--Info Jarak, Lama Perjalanan & Cashback--}}
                 <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
-                    <label class="{{ $label }}">Jarak(Km)</label>
-                    <input type="number" min="0" max="9999" x-model="o.jarak" class="{{ $input }}" placeholder="Contoh: 120 (maks. 9999)">
+                    <label class="{{ $label }}">Jarak</label>
+                    <input type="text" maxlength="30" x-model="o.jarak" class="{{ $input }}" placeholder="Contoh: 120 Km atau 500 m">
                   </div>
                   <div>
-                    <label class="{{ $label }}">Durasi Perjalanan</label>
-                    <input type="text" x-model="o.lama" maxlength="50" class="{{ $input }}" placeholder="Contoh: 2 Hari (maks. 50 karakter)">
+                    <label class="{{ $label }}">Lama Perjalanan (Hari)</label>
+                    <input type="text" inputmode="numeric" maxlength="3" x-model="o.lama"
+                           @input="o.lama = String(o.lama || '').replace(/\D/g, '').slice(0, 3);"
+                           class="{{ $input }}" placeholder="Contoh: 2 (dalam Hari)">
                   </div>
                   <div>
                     <label class="{{ $label }}">Cashback (Rp)</label>
-                    <input type="number" min="0" max="100000000" x-model="o.biaya" class="{{ $input }}" placeholder="Contoh: 500000">
+                    <input type="text" inputmode="numeric" maxlength="14"
+                           :value="o.biaya !== '' && o.biaya !== null && o.biaya !== undefined ? 'Rp ' + Number(o.biaya).toLocaleString('id-ID') : ''"
+                           x-on:input="let v = $event.target.value.replace(/\D/g, '').slice(0, 9); if (Number(v) > 100000000) v = '100000000'; o.biaya = v; $event.target.value = v !== '' ? 'Rp ' + Number(v).toLocaleString('id-ID') : '';"
+                           class="{{ $input }}" placeholder="Contoh: Rp 500.000 (maks. Rp 100.000.000)">
                   </div>
                 </div>
 
@@ -970,22 +1205,27 @@
                 {{-- UPLOAD FOTO  (MAKSIMAL 3 FOTO) --}}
                 <div class="mt-4 pt-3 border-t border-grey-1">
                   <div class="flex items-center justify-between mb-2">
-                    <label class="{{ $label }} mb-0">Foto Destinasi Wisata <span class="text-danger">*</span> <span class="text-grey-2 font-normal">(JPG/PNG maks 2 MB, wajib min. 1 foto)</span></label>
+                    <label class="{{ $label }} mb-0">Foto Destinasi Wisata <span class="text-danger">*</span> <span class="text-grey-2 font-normal">(JPG/JPEG/PNG/WEBP maks. 2 MB, wajib min. 1 foto)</span></label>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <template x-for="(p, pIdx) in o.photos" :key="pIdx">
                       <div class="relative">
-                        <label class="flex h-28 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 bg-white hover:bg-primary-3/10 transition-colors overflow-hidden">
+                        <label x-data="{ dragging: false }"
+                               @dragover.prevent="dragging = true"
+                               @dragleave.prevent="dragging = false"
+                               @drop.prevent="dragging = false; dropFileToInput($event, $el.querySelector('input[type=file]'), (ev) => pickWisataPhoto(o, pIdx, ev))"
+                               :class="dragging ? 'bg-primary-3/30 ring-2 ring-primary-1/30' : 'bg-white'"
+                               class="flex h-28 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 hover:bg-primary-3/10 transition-colors overflow-hidden">
                           <template x-if="p.preview">
                             <img :src="p.preview" class="h-full w-full object-cover" alt="Foto Wisata">
                           </template>
                           <div x-show="!p.preview" class="text-center p-2 text-grey-2">
                             <x-solar-camera-linear class="mx-auto h-5 w-5 text-primary-1 mb-1" />
                             <span class="block text-xs font-semibold text-primary-1" x-text="'Foto ' + (pIdx + 1)"></span>
-                            <span class="text-xs text-grey-2">Klik untuk unggah</span>
+                            <span class="text-xs text-grey-2">Klik atau seret foto</span>
                           </div>
-                          <input type="file" accept="image/*" class="hidden"
+                          <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden"
                                  :name="'wisata_image_' + o.uid + '_' + pIdx"
                                  @change="pickWisataPhoto(o, pIdx, $event)">
                         </label>
@@ -1048,17 +1288,22 @@
           {{-- Panduan Ukuran (Upload Gambar Size Chart) & Pilihan Ukuran Tersedia --}}
           <div class="mt-5 rounded-xl border border-grey-1 bg-gray-50/60 p-4 space-y-4">
             <div>
-              <label class="{{ $label }}">Berkas Gambar Panduan Ukuran (Size Chart) <span class="text-danger">*</span> <span class="text-grey-2 font-normal">(JPG/PNG maks 2 MB)</span></label>
+              <label class="{{ $label }}">Berkas Gambar Panduan Ukuran (Size Chart) <span class="text-danger">*</span> <span class="text-grey-2 font-normal">(JPG/JPEG/PNG/WEBP maks. 2 MB)</span></label>
               <div class="relative">
-                <label class="flex h-40 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 bg-white hover:bg-primary-3/10 transition-colors overflow-hidden">
+                <label x-data="{ dragging: false }"
+                       @dragover.prevent="dragging = true"
+                       @dragleave.prevent="dragging = false"
+                       @drop.prevent="dragging = false; dropFileToInput($event, $el.querySelector('input[type=file]'), (ev) => pickChartImage(ev))"
+                       :class="dragging ? 'bg-primary-3/30 ring-2 ring-primary-1/30' : 'bg-white'"
+                       class="flex h-40 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 hover:bg-primary-3/10 transition-colors overflow-hidden">
                   <template x-if="form.kaos.chart_image_preview">
                     <img :src="form.kaos.chart_image_preview" class="h-full w-full object-contain p-2" alt="Preview Chart">
                   </template>
                   <div x-show="!form.kaos.chart_image_preview" class="text-center p-3">
                     <x-solar-gallery-add-linear class="mx-auto h-6 w-6 text-primary-1 mb-1" />
-                    <span class="block text-xs font-semibold text-primary-1">Pilih gambar panduan ukuran (JPG/PNG maks 2 MB, wajib)</span>
+                    <span class="block text-xs font-semibold text-primary-1">Pilih gambar panduan ukuran (JPG/JPEG/PNG/WEBP maks. 2 MB, wajib)</span>
                   </div>
-                  <input type="file" name="kaos_chart_image" accept="image/*" class="hidden" @change="pickChartImage($event)">
+                  <input type="file" name="kaos_chart_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden" @change="pickChartImage($event)">
                 </label>
                 <template x-if="form.kaos.chart_image_preview">
                   <button type="button" @click="removeChartImage()"
@@ -1136,7 +1381,12 @@
                     <div class="grid grid-cols-3 gap-2">
                       <template x-for="(kp, kpIdx) in o.photos" :key="kpIdx">
                         <div class="relative">
-                          <label class="flex h-24 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 bg-white hover:bg-primary-3/10 transition-colors overflow-hidden">
+                          <label x-data="{ dragging: false }"
+                                 @dragover.prevent="dragging = true"
+                                 @dragleave.prevent="dragging = false"
+                                 @drop.prevent="dragging = false; dropFileToInput($event, $el.querySelector('input[type=file]'), (ev) => pickKaosPhoto(o, kpIdx, ev))"
+                                 :class="dragging ? 'bg-primary-3/30 ring-2 ring-primary-1/30' : 'bg-white'"
+                                 class="flex h-24 cursor-pointer items-center justify-center rounded-xl border border-dashed border-primary-1 hover:bg-primary-3/10 transition-colors overflow-hidden">
                             <template x-if="kp.preview">
                               <img :src="kp.preview" class="h-full w-full object-cover" alt="Mockup Kaos">
                             </template>
@@ -1144,7 +1394,7 @@
                               <x-solar-camera-linear class="mx-auto h-4 w-4 text-primary-1 mb-0.5" />
                               <span class="block text-xs font-semibold text-primary-1" x-text="'Foto ' + (kpIdx + 1)"></span>
                             </div>
-                            <input type="file" accept="image/*" class="hidden"
+                            <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden"
                                    :name="'kaos_image_' + o.uid + '_' + kpIdx"
                                    @change="pickKaosPhoto(o, kpIdx, $event)">
                           </label>
@@ -1175,15 +1425,121 @@
             </div>
           </div>
         </x-card>
+        </div>
 
-        {{-- Navigasi Kembali ke Tahap 1 --}}
+        {{-- Navigasi Tahap 2 --}}
         <div class="flex justify-between items-center pt-2">
           <button type="button" @click="step = 1" class="btn-secondary h-10 px-5 text-sm font-semibold">
             <x-solar-arrow-left-linear class="h-4 w-4" />
-            <span>Kembali ke Tahap 1</span>
+            <span>Kembali ke Identitas</span>
+          </button>
+          <button type="button" @click="step = 3" class="btn-primary h-10 px-6 text-xs font-semibold">
+            <x-solar-arrow-right-linear class="h-4 w-4" />
+            <span>Lanjut ke Waktu &amp; Jadwal</span>
           </button>
         </div>
 
+      </div>
+
+      {{-- ============================================================
+           TAHAP 3: WAKTU & JADWAL (KALENDER TERJADWAL)
+           ============================================================ --}}
+      <div x-show="step === 3" x-cloak class="space-y-6">
+        <template x-if="isContentLocked">
+          <div class="rounded-xl border border-primary-1/20 bg-primary-3/40 p-4 text-xs text-primary-1 font-medium">
+            Polling ini sedang <strong>Aktif</strong>. Tanggal mulai dan jam mulai dikunci — Anda hanya dapat memperpanjang <strong>Tanggal Selesai</strong> dan <strong>Jam Selesai</strong>.
+          </div>
+        </template>
+
+        <x-card variant="panel" class="p-7 space-y-6">
+          <div class="border-b border-grey-1 pb-4">
+            <h2 class="text-base font-bold text-black">Waktu &amp; Jadwal Pelaksanaan</h2>
+            <p class="mt-0.5 text-xs text-grey-2">Ketik rentang tanggal secara langsung atau klik rentang tanggal pada kalender. Tanggal yang sudah dipakai polling lain otomatis dinonaktifkan.</p>
+          </div>
+
+          {{-- 1. Kolom Input Tanggal Mulai & Selesai (Bisa diketik langsung & sinkron dengan kalender) --}}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="{{ $label }}">Tanggal Mulai <span class="text-grey-2 font-normal">(DD/MM/YYYY)</span></label>
+              <input type="text"
+                     x-model="startDateInput"
+                     :disabled="isContentLocked"
+                     @input="onDateInputType()"
+                     @change="syncCalendarFromInputs()"
+                     @blur="syncCalendarFromInputs()"
+                     placeholder="Contoh: 05/12/2026"
+                     class="{{ $input }} disabled:bg-gray-100 disabled:text-grey-deep">
+            </div>
+            <div>
+              <label class="{{ $label }}">Tanggal Selesai <span class="text-grey-2 font-normal">(DD/MM/YYYY)</span></label>
+              <input type="text"
+                     x-model="endDateInput"
+                     @input="onDateInputType()"
+                     @change="syncCalendarFromInputs()"
+                     @blur="syncCalendarFromInputs()"
+                     placeholder="Contoh: 07/12/2026"
+                     class="{{ $input }}">
+            </div>
+          </div>
+
+          <div x-show="calendarError" x-cloak class="rounded-xl border border-danger/30 bg-red-50 px-4 py-3 text-xs font-medium text-danger" x-text="calendarError"></div>
+
+          {{-- 2. Kalender Visual Inline (Flatpickr Range) --}}
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-black">Pilih Rentang Tanggal di Kalender</span>
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-grey-deep">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="h-2.5 w-2.5 rounded-xs bg-primary-1 inline-block"></span>
+                  Dipilih
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="h-2.5 w-2.5 rounded-xs bg-red-100 border border-red-300 inline-block"></span>
+                  Sudah Terpakai
+                </span>
+              </div>
+            </div>
+
+            <div x-ref="calendarContainer" class="vonic-calendar-wrap"></div>
+
+            <template x-if="occupiedRanges.length > 0">
+              <div class="rounded-xl bg-gray-50/80 border border-grey-1/70 p-3.5 text-[11px] text-grey-deep space-y-1">
+                <p class="font-semibold text-black">Jadwal polling yang sudah terisi:</p>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <template x-for="r in occupiedRanges" :key="r.id">
+                    <span class="inline-flex items-center gap-1.5 rounded-md bg-white border border-grey-1 px-2.5 py-1 text-[11px] text-grey-dark">
+                      <span class="font-semibold text-black" x-text="r.title"></span>
+                      <span x-text="'(' + formatDisplayDate(r.from) + ' - ' + formatDisplayDate(r.to) + ')'"></span>
+                    </span>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          {{-- 3. Jam Mulai & Jam Selesai (Model UI Disederhanakan) --}}
+          <div class="border-t border-grey-1 pt-5">
+            <label class="{{ $label }}">Pengaturan Jam Operasional (WIB)</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div :class="isContentLocked ? 'opacity-60 pointer-events-none' : ''">
+                <span class="block text-xs text-grey-deep mb-1">Jam Mulai (WIB)</span>
+                <x-timepicker x-model="form.identity.start.time" placeholder="00:00" />
+              </div>
+              <div>
+                <span class="block text-xs text-grey-deep mb-1">Jam Selesai (WIB)</span>
+                <x-timepicker x-model="form.identity.end.time" placeholder="23:59" />
+              </div>
+            </div>
+          </div>
+        </x-card>
+
+        {{-- Navigasi Kembali ke Tahap 2 --}}
+        <div class="flex justify-between items-center pt-2">
+          <button type="button" @click="step = 2" class="btn-secondary h-10 px-5 text-sm font-semibold">
+            <x-solar-arrow-left-linear class="h-4 w-4" />
+            <span>Kembali ke Kategori</span>
+          </button>
+        </div>
       </div>
 
     </div>
@@ -1206,14 +1562,27 @@
         </h3>
 
         <div class="mt-4 space-y-2.5">
-          <button type="button"
-                  @click="askPublish()"
-                  class="btn-primary h-11 w-full text-sm font-bold shadow-primary-glow">
-            <x-solar-upload-linear class="h-4 w-4" />
-            <span>Post Polling Sekarang</span>
-          </button>
+          <template x-if="isEditingPublished">
+            <button type="button"
+                    @click="submit('publish')"
+                    :disabled="!hasChanges || submitting"
+                    class="btn-primary h-11 w-full text-sm font-bold shadow-primary-glow disabled:opacity-50 disabled:cursor-not-allowed">
+              <x-solar-diskette-linear class="h-4 w-4" />
+              <span x-text="submitting ? 'Menyimpan...' : 'Simpan Perubahan'">Simpan Perubahan</span>
+            </button>
+          </template>
+          <template x-if="!isEditingPublished">
+            <button type="button"
+                    @click="askPublish()"
+                    :disabled="submitting"
+                    class="btn-primary h-11 w-full text-sm font-bold shadow-primary-glow disabled:opacity-50 disabled:cursor-not-allowed">
+              <x-solar-upload-linear class="h-4 w-4" />
+              <span x-text="form.identity.start.date === todayStr ? 'Jadwalkan & Aktifkan Hari Ini' : 'Jadwalkan Polling'">Jadwalkan Polling</span>
+            </button>
+          </template>
 
           <button type="button"
+                  x-show="!isEditingPublished"
                   @click="submit('draft')"
                   class="btn-secondary h-11 w-full text-sm font-semibold">
             <x-solar-diskette-linear class="h-4 w-4 text-primary-1" />
@@ -1221,6 +1590,7 @@
           </button>
 
           <button type="button"
+                  x-show="!isEditingPublished"
                   @click="resetForm()"
                   class="btn-danger h-10 w-full text-xs font-semibold">
             <x-solar-restart-linear class="h-4 w-4" />
@@ -1229,7 +1599,7 @@
         </div>
 
         <div class="mt-4 pt-3 border-t border-grey-1 text-xs text-grey-2 leading-relaxed">
-          <p><span class="font-bold text-black">Catatan:</span> Polling yang diposting akan langsung dapat dilihat dan dipilih oleh sivitas sesuai jadwal yang ditentukan.</p>
+          <p><span class="font-bold text-black">Catatan:</span> Polling akan otomatis aktif sesuai tanggal mulai dan jam yang Anda jadwalkan.</p>
         </div>
       </x-card>
 
@@ -1238,9 +1608,9 @@
         <span class="text-xs font-bold text-grey-deep uppercase tracking-wider block mb-2">Progres Form:</span>
         <div class="space-y-2 text-xs">
           <div class="flex items-center justify-between">
-            <span class="text-black">1. Identitas & Waktu</span>
-          <span class="font-bold" :class="(form.identity.title && form.identity.start.date && form.identity.end.date) ? 'text-emerald-600' : (form.identity.title ? 'text-amber-500' : 'text-grey-2')"
-                  x-text="(form.identity.title && form.identity.start.date && form.identity.end.date) ? 'Lengkap' : (form.identity.title ? 'Belum ada jadwal' : 'Kosong')"></span>
+            <span class="text-black">1. Identitas Polling</span>
+            <span class="font-bold" :class="form.identity.title ? 'text-emerald-600' : 'text-grey-2'"
+                  x-text="form.identity.title ? 'Lengkap' : 'Kosong'"></span>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-black">2. Kategori Peserta</span>
@@ -1257,6 +1627,11 @@
             <span class="font-bold" :class="form.kaos.options.some(o => o.name) ? 'text-emerald-600' : 'text-grey-2'"
                   x-text="form.kaos.options.filter(o => o.name).length + ' Opsi'"></span>
           </div>
+          <div class="flex items-center justify-between">
+            <span class="text-black">5. Waktu &amp; Jadwal</span>
+            <span class="font-bold" :class="(form.identity.start.date && form.identity.end.date) ? 'text-emerald-600' : 'text-amber-500'"
+                  x-text="(form.identity.start.date && form.identity.end.date) ? 'Terjadwal' : 'Belum dipilih'"></span>
+          </div>
         </div>
       </x-card>
     </aside>
@@ -1268,25 +1643,26 @@
        class="fixed inset-0 z-50 flex items-center justify-center p-4"
        style="background-color: rgba(0,0,0,0.18); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);"
        x-on:keydown.escape.window="modal = null">
-    <div class="w-full max-w-[380px] rounded-2xl bg-white p-6"
-         style="box-shadow: 0 8px 40px 0 rgba(0,0,0,.12), 0 2px 8px 0 rgba(0,0,0,.08);"
+    <div class="w-full max-w-[380px] rounded-lg bg-white p-6 shadow-modal"
          x-on:click.outside="modal = null">
 
-      {{-- Modal: Batalkan Perubahan --}}
+      {{-- Modal: Batalkan / Keluar --}}
       <template x-if="modal === 'cancel'">
         <div>
-          <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 border border-danger/20">
+          <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-sm bg-rose-50 border border-danger/20">
             <x-solar-close-circle-linear class="h-6 w-6 text-danger" />
           </div>
-          <h3 class="text-center text-sm font-bold text-black">Batalkan Pembuatan Polling?</h3>
-          <p class="mt-2 text-center text-xs text-grey-deep leading-relaxed">Anda akan diarahkan kembali ke halaman daftar polling. Semua isian yang belum disimpan akan hilang.</p>
-          <div class="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5">
-            <p class="text-center text-xs text-amber-700 font-medium"> Simpan sebagai Draft agar data tidak hilang dan bisa dilanjutkan nanti.</p>
-          </div>
+          <h3 class="text-center text-sm font-bold text-black"
+              x-text="isEditingPublished ? 'Keluar Tanpa Menyimpan Perubahan?' : 'Batalkan Pembuatan Polling?'">Batalkan Pembuatan Polling?</h3>
+          <p class="mt-2 text-center text-xs text-grey-deep leading-relaxed"
+             x-text="isEditingPublished
+               ? 'Perubahan yang belum disimpan akan diabaikan. Data polling yang sudah tersimpan tetap aman.'
+               : 'Anda akan diarahkan kembali ke halaman daftar polling. Semua isian yang belum disimpan akan hilang.'"></p>
           <div class="mt-5 flex justify-center gap-2">
-            <button type="button" class="btn-secondary h-9 px-4 text-xs font-semibold" x-on:click="modal = null">Kembali</button>
-            <button type="button" class="btn-secondary h-9 px-4 text-xs font-semibold" x-on:click="submit('draft')">Simpan Draft</button>
-            <button type="button" class="btn-danger h-9 px-4 text-xs font-semibold" x-on:click="confirmCancel()">Ya, Batalkan</button>
+            <button type="button" class="btn-secondary h-9 px-4 text-xs font-semibold" x-on:click="modal = null"
+                    x-text="isEditingPublished ? 'Tetap di Halaman' : 'Kembali'">Kembali</button>
+            <button type="button" class="btn-danger h-9 px-4 text-xs font-semibold" x-on:click="confirmCancel()"
+                    x-text="isEditingPublished ? 'Ya, Keluar' : 'Ya, Batalkan'">Ya, Batalkan</button>
           </div>
         </div>
       </template>
@@ -1306,20 +1682,30 @@
         </div>
       </template>
 
-      {{-- Modal: Post Polling --}}
+      {{-- Modal: Jadwalkan / Perpanjang Polling --}}
       <template x-if="modal === 'publish'">
         <div>
           <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-3/30 border border-primary-1/20">
             <x-solar-upload-linear class="h-6 w-6 text-primary-1" />
           </div>
-          <h3 class="text-center text-sm font-bold text-black">Publikasikan Polling Ini?</h3>
-          <p class="mt-2 text-center text-xs text-grey-deep leading-relaxed">Polling akan resmi diterbitkan dan dapat diikuti oleh seluruh sivitas sesuai jadwal yang ditentukan.</p>
+          <h3 class="text-center text-sm font-bold text-black"
+              x-text="isContentLocked ? 'Perpanjang Batas Waktu Polling?' : (form.identity.start.date === todayStr ? 'Jadwalkan &amp; Aktifkan Hari Ini?' : 'Jadwalkan Polling Ini?')">Jadwalkan Polling Ini?</h3>
+          <p class="mt-2 text-center text-xs text-grey-deep leading-relaxed"
+             x-text="isContentLocked
+               ? ('Batas waktu selesai akan diperpanjang hingga ' + formatDisplayDate(form.identity.end.date) + ' pukul ' + (form.identity.end.time || '23:59') + ' WIB.')
+               : (form.identity.start.date === todayStr
+                 ? ('Polling akan langsung aktif dan tampil ke peserta hari ini sampai ' + formatDisplayDate(form.identity.end.date) + ' pukul ' + (form.identity.end.time || '23:59') + ' WIB.')
+                 : ('Polling akan tampil ke peserta mulai ' + (formatDisplayDate(form.identity.start.date) || '-') + ' pukul ' + (form.identity.start.time || '00:00') + ' WIB hingga ' + (formatDisplayDate(form.identity.end.date) || '-') + ' pukul ' + (form.identity.end.time || '23:59') + ' WIB.'))"></p>
           <div class="mt-3 rounded-xl bg-primary-3/20 border border-primary-1/20 px-3 py-2.5">
-            <p class="text-center text-xs text-primary-1 font-medium"> Pastikan semua data sudah benar — polling aktif tidak dapat diubah.</p>
+            <p class="text-center text-xs text-primary-1 font-medium"
+               x-text="form.identity.start.date === todayStr && !isContentLocked
+                 ? 'Catatan: Polling hari ini berjalan hingga jam selesai yang Anda tentukan (mis. 23:59 WIB).'
+                 : 'Polling Terjadwal masih dapat diedit sebelum waktu mulai tiba; setelah Aktif, opsi akan dikunci.'"></p>
           </div>
           <div class="mt-5 flex justify-center gap-2">
             <button type="button" class="btn-secondary h-9 px-4 text-xs font-semibold" x-on:click="modal = null">Periksa Lagi</button>
-            <button type="button" class="btn-primary h-9 px-5 text-xs font-semibold" x-on:click="submit('publish')">Ya, Publikasikan</button>
+            <button type="button" class="btn-primary h-9 px-5 text-xs font-semibold" x-on:click="submit('publish')"
+                    x-text="isContentLocked ? 'Ya, Perpanjang' : (form.identity.start.date === todayStr ? 'Ya, Aktifkan Hari Ini' : 'Ya, Jadwalkan')">Ya, Jadwalkan</button>
           </div>
         </div>
       </template>
@@ -1329,3 +1715,5 @@
 
 </form>
 @endsection
+
+

@@ -14,10 +14,20 @@
          lightboxImages: [],
          lightboxIndex: 0,
          getUniquePhotos(mainImg, galleryArr) {
-           return [...new Set([mainImg, ...(Array.isArray(galleryArr) ? galleryArr : [])].filter(Boolean))];
+           const seen = new Set();
+           const out = [];
+           [mainImg, ...(Array.isArray(galleryArr) ? galleryArr : [])].forEach(u => {
+             const raw = String(u || '').trim();
+             if (!raw) return;
+             const key = raw.replace(/^https?:\/\/[^\/]+/i, '').replace(/^\//, '');
+             if (seen.has(key)) return;
+             seen.add(key);
+             out.push(raw);
+           });
+           return out;
          },
          openLightbox(imgs, idx) {
-           const unique = [...new Set((Array.isArray(imgs) ? imgs : []).filter(Boolean))];
+           const unique = this.getUniquePhotos(null, imgs);
            if (!unique.length) return;
            this.lightboxImages = unique;
            this.lightboxIndex = idx >= 0 && idx < this.lightboxImages.length ? idx : 0;
@@ -41,7 +51,8 @@
     {{-- Header Modal --}}
     <div class="flex items-start justify-between pb-3">
       <div>
-        <span class="text-xs font-semibold text-primary-1">Hasil vote</span>
+        <span class="text-xs font-semibold text-primary-1"
+              x-text="{{ $item }}?.is_user_choice ? 'Riwayat Pilihan Anda' : 'Hasil vote'"></span>
         <h2 class="mt-0.5 text-xl sm:text-2xl font-bold text-black" x-text="{{ $item }}?.title || {{ $item }}?.nama_periode || 'Piknik DTEDI'"></h2>
       </div>
       <button type="button" @click="{{ $close }}"
@@ -50,23 +61,25 @@
       </button>
     </div>
 
-    {{-- Overview: 2 Kolom — Durasi + Partisipan --}}
+    {{-- Overview: 2 Kolom --}}
     <div class="rounded-xl bg-[#F0F5FF] p-4 border border-blue-100/60">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center text-xs">
         <div class="space-y-1">
           <div class="flex items-center gap-1.5 font-semibold text-primary-1">
             <x-solar-calendar-linear class="h-4 w-4" />
-            <span>Durasi Polling</span>
+            <span x-text="{{ $item }}?.is_user_choice ? 'Waktu Submit' : 'Durasi Polling'"></span>
           </div>
-          <p class="font-bold text-black" x-text="({{ $item }}?.start || {{ $item }}?.tanggal_mulai || '—') + ' - ' + ({{ $item }}?.end || {{ $item }}?.tanggal_selesai || '—')"></p>
+          <p class="font-bold text-black"
+             x-text="{{ $item }}?.is_user_choice ? ({{ $item }}?.submitted_at || '—') : (({{ $item }}?.start || {{ $item }}?.tanggal_mulai || '—') + ' - ' + ({{ $item }}?.end || {{ $item }}?.tanggal_selesai || '—'))"></p>
         </div>
 
         <div class="space-y-1 border-t sm:border-t-0 sm:border-l border-blue-200/50 sm:pl-5">
           <div class="flex items-center gap-1.5 font-semibold text-primary-1">
             <x-solar-user-linear class="h-4 w-4" />
-            <span>Partisipan</span>
+            <span x-text="{{ $item }}?.is_user_choice ? 'Status Periode' : 'Suara Masuk'"></span>
           </div>
-          <p class="text-sm font-bold text-primary-1" x-text="({{ $item }}?.participants ?? {{ $item }}?.total_suara ?? 0) + ' Orang'"></p>
+          <p class="text-sm font-bold text-primary-1 capitalize"
+             x-text="{{ $item }}?.is_user_choice ? ({{ $item }}?.status_periode || '—') : (({{ $item }}?.participants ?? {{ $item }}?.total_suara ?? 0) + ' Orang')"></p>
         </div>
       </div>
     </div>
@@ -83,13 +96,14 @@
       </p>
     </div>
 
-    {{-- Kategori 1: Peserta (Reuse Card Pilihan Voting) --}}
+      {{-- Kategori 1: Peserta (Reuse Card Pilihan Voting) --}}
     <div class="mt-5" x-show="({{ $item }}?.participants ?? {{ $item }}?.total_suara ?? 0) > 0">
       <h3 class="mb-2.5 flex items-center gap-1.5 text-sm font-bold text-primary-1">
         <x-solar-users-group-two-rounded-linear class="h-4 w-4" />
         <span>Peserta</span>
       </h3>
-      <div class="card-choice is-active pointer-events-none">
+      <div class="card-choice pointer-events-none flex-col items-start gap-1">
+        <span x-show="{{ $item }}?.peserta_question" x-cloak class="text-[11px] text-grey-deep" x-text="{{ $item }}?.peserta_question"></span>
         <span class="text-sm font-bold text-black" x-text="{{ $item }}?.peserta_type || 'Belum ada suara'"></span>
       </div>
     </div>
@@ -113,7 +127,7 @@
             </div>
 
             {{-- Gambar Utama Kaos --}}
-            <div class="mt-3 relative h-52 overflow-hidden rounded-[4px] bg-gray-100 cursor-pointer group"
+            <div class="mt-3 relative h-52 overflow-hidden rounded-xs bg-gray-100 cursor-pointer group"
                  @click="openLightbox(kaosPhotos.length ? kaosPhotos : ['https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80'], 0)">
               <img :src="kaosPhotos[0] || 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80'"
                    class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
@@ -140,11 +154,20 @@
                 </template>
               </div>
             </template>
+
+            {{-- Ukuran Kaos (HANYA tampil pada mode Riwayat Pilihan User di Profil, bukan hasil akhir voting) --}}
+            <template x-if="{{ $item }}?.is_user_choice && ({{ $item }}?.kaos?.sizes || []).length > 0">
+              <div class="mt-3 border-t border-gray-100 pt-3 text-xs">
+                <span class="text-grey-deep font-medium">Ukuran Dipilih:</span>
+                <span class="font-semibold text-black"
+                      x-text="({{ $item }}?.kaos?.sizes || []).map(s => s.kode + ' (' + s.jumlah + 'x)').join(', ')"></span>
+              </div>
+            </template>
           </div>
         </div>
       </div>
 
-      {{-- Kategori 3: Destinasi Wisata (Reuse Card Voting Step 2) --}}
+      {{-- Kategori 3: Destinasi Wisata (Simplified & Terintegrasi dengan Pembuatan Polling) --}}
       <div class="md:col-span-7 flex flex-col">
         <h3 class="mb-2.5 flex items-center gap-1.5 text-sm font-bold text-primary-1">
           <x-solar-map-point-bold class="h-4 w-4" />
@@ -154,17 +177,9 @@
         <div class="card-choice flex-1 flex flex-col justify-between"
              x-data="{ get wisataPhotos() { return getUniquePhotos({{ $item }}?.wisata?.image, {{ $item }}?.wisata?.gallery); } }">
           <div>
-            {{-- Header Card: Nama + Badge Kategori + Rating + Lokasi --}}
+            {{-- Header Card: Nama Destinasi (Tanpa Pill/Tag Rounded) --}}
             <div>
-              <div class="flex items-start justify-between gap-2">
-                <h4 class="text-sm font-bold text-black" x-text="{{ $item }}?.wisata?.title || 'Destinasi Wisata'"></h4>
-                <span class="rounded-md bg-primary-3/50 px-2 py-0.5 text-[10px] font-bold text-primary-1 shrink-0"
-                      x-show="{{ $item }}?.wisata?.kategori"
-                      x-text="{{ $item }}?.wisata?.kategori"></span>
-              </div>
-              <div class="mt-1 flex items-center gap-2 text-[11px] text-grey-deep">
-                <span x-text="{{ $item }}?.wisata?.lokasi || {{ $item }}?.wisata?.provinsi || '—'"></span>
-              </div>
+              <h4 class="text-sm font-bold text-black" x-text="{{ $item }}?.wisata?.title || 'Destinasi Wisata'"></h4>
             </div>
 
             {{-- Galeri Foto Miniatur (Identik Halaman Voting) --}}
@@ -213,44 +228,42 @@
               </template>
             </div>
 
-            {{-- Info Metrik: Jarak, Durasi & Cashback (Identik Halaman Voting) --}}
+            {{-- Info Metrik: Jarak, Durasi & Cashback (1x tampil) --}}
             <div class="mt-3.5 grid grid-cols-3 divide-x divide-gray-100 rounded-xs border border-gray-200 bg-white text-center shadow-xs">
               <div class="py-2.5 px-1.5">
                 <span class="block text-[10px] font-medium uppercase tracking-wider text-grey-2">Jarak</span>
                 <strong class="mt-0.5 block text-xs font-bold text-black" x-text="{{ $item }}?.wisata?.jarak || '—'"></strong>
               </div>
               <div class="py-2.5 px-1.5">
-                <span class="block text-[10px] font-medium uppercase tracking-wider text-grey-2">Durasi</span>
+                <span class="block text-[10px] font-medium uppercase tracking-wider text-grey-2">Lama Perjalanan</span>
                 <strong class="mt-0.5 block text-xs font-bold text-black" x-text="{{ $item }}?.wisata?.durasi || '—'"></strong>
               </div>
               <div class="py-2.5 px-1.5">
                 <span class="block text-[10px] font-semibold uppercase tracking-wider text-primary-1">Cashback</span>
-                <strong class="mt-0.5 block text-xs font-bold text-primary-1" x-text="{{ $item }}?.wisata?.biaya || '—'"></strong>
+                <strong class="mt-0.5 block text-xs font-bold text-primary-1" x-text="{{ $item }}?.wisata?.cashback || {{ $item }}?.wisata?.biaya || '—'"></strong>
               </div>
             </div>
 
-            {{-- Fasilitas Termasuk (Identik Halaman Voting) --}}
-            <div class="mt-3 text-[11px]">
-              <span class="font-bold text-grey-deep block mb-1">Fasilitas Termasuk:</span>
-              <div class="rounded-xs border border-gray-200 bg-white p-2.5 text-black text-[11px] leading-relaxed">
-                <template x-if="({{ $item }}?.wisata?.benefits || []).length > 0">
-                  <div class="flex flex-wrap gap-1.5">
-                    <template x-for="(ben, bIdx) in ({{ $item }}?.wisata?.benefits || [])" :key="bIdx">
-                      <span class="inline-flex items-center rounded-xs bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-grey-dark" x-text="ben"></span>
-                    </template>
-                  </div>
-                </template>
-                <template x-if="!({{ $item }}?.wisata?.benefits || []).length">
-                  <span class="text-grey-2 italic">Tidak ada catatan fasilitas khusus</span>
-                </template>
+            {{-- Detail Lengkap Destinasi (Teks Sederhana Tanpa Pill/Tag Rounded) --}}
+            <div class="mt-3 divide-y divide-gray-100 rounded-xs border border-gray-200 bg-white text-[11px]">
+              <div class="flex items-start justify-between gap-3 px-3 py-2">
+                <span class="text-grey-deep shrink-0">Kategori</span>
+                <span class="font-semibold text-black text-right" x-text="{{ $item }}?.wisata?.kategori || '—'"></span>
+              </div>
+              <div class="flex items-start justify-between gap-3 px-3 py-2">
+                <span class="text-grey-deep shrink-0">Alamat</span>
+                <span class="font-semibold text-black text-right" x-text="{{ $item }}?.wisata?.lokasi || '—'"></span>
+              </div>
+              <div class="flex items-start justify-between gap-3 px-3 py-2">
+                <span class="text-grey-deep shrink-0">Provinsi</span>
+                <span class="font-semibold text-black text-right" x-text="{{ $item }}?.wisata?.provinsi || '—'"></span>
+              </div>
+              <div class="px-3 py-2 space-y-0.5">
+                <span class="block text-grey-deep">Fasilitas Termasuk</span>
+                <p class="font-medium text-black leading-relaxed"
+                   x-text="({{ $item }}?.wisata?.benefits || []).length > 0 ? ({{ $item }}?.wisata?.benefits || []).join(', ') : 'Tidak ada catatan fasilitas khusus'"></p>
               </div>
             </div>
-          </div>
-
-          {{-- Footer Card: Cashback Peserta --}}
-          <div class="mt-4 border-t border-gray-100 pt-3 flex items-center justify-between text-xs">
-            <span class="font-semibold text-grey-deep">Cashback Peserta:</span>
-            <span class="text-sm font-bold text-primary-1" x-text="{{ $item }}?.wisata?.biaya || '—'"></span>
           </div>
         </div>
       </div>
