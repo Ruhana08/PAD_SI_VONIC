@@ -3,7 +3,7 @@
 @section('title', 'Reset Kata Sandi Admin')
 
 @section('content')
-<div class="w-full max-w-[550px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0px_11px_20px_0px_rgba(0,0,0,0.09),0px_3px_6px_0px_rgba(0,0,0,0.1)] border border-gray-100 flex flex-col gap-6"
+<div class="w-full max-w-[550px] rounded-lg bg-white p-6 sm:p-8 shadow-[0px_11px_20px_0px_rgba(0,0,0,0.09),0px_3px_6px_0px_rgba(0,0,0,0.1)] border border-gray-100 flex flex-col gap-6"
      x-data="{
        password: '',
        password_confirmation: '',
@@ -80,23 +80,23 @@
         {{-- Live Checklist Aturan Kata Sandi --}}
         <div class="mt-2 rounded-xl border border-gray-100 bg-gray-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
           <div class="flex items-center gap-1.5" :class="hasMinLen ? 'text-success font-semibold' : 'text-grey-deep'">
-            <span x-text="hasMinLen ? '✓' : '•'"></span>
+            <span x-text="hasMinLen ? 'âœ“' : 'â€¢'"></span>
             <span>Minimal 8 karakter</span>
           </div>
           <div class="flex items-center gap-1.5" :class="hasUpper ? 'text-success font-semibold' : 'text-grey-deep'">
-            <span x-text="hasUpper ? '✓' : '•'"></span>
-            <span>Huruf besar (A–Z)</span>
+            <span x-text="hasUpper ? 'âœ“' : 'â€¢'"></span>
+            <span>Huruf besar (Aâ€“Z)</span>
           </div>
           <div class="flex items-center gap-1.5" :class="hasLower ? 'text-success font-semibold' : 'text-grey-deep'">
-            <span x-text="hasLower ? '✓' : '•'"></span>
-            <span>Huruf kecil (a–z)</span>
+            <span x-text="hasLower ? 'âœ“' : 'â€¢'"></span>
+            <span>Huruf kecil (aâ€“z)</span>
           </div>
           <div class="flex items-center gap-1.5" :class="hasNumber ? 'text-success font-semibold' : 'text-grey-deep'">
-            <span x-text="hasNumber ? '✓' : '•'"></span>
-            <span>Angka (0–9)</span>
+            <span x-text="hasNumber ? 'âœ“' : 'â€¢'"></span>
+            <span>Angka (0â€“9)</span>
           </div>
           <div class="flex items-center gap-1.5 sm:col-span-2" :class="hasSpecial ? 'text-success font-semibold' : 'text-grey-deep'">
-            <span x-text="hasSpecial ? '✓' : '•'"></span>
+            <span x-text="hasSpecial ? 'âœ“' : 'â€¢'"></span>
             <span>Karakter spesial (!@#$%^&* dll.)</span>
           </div>
         </div>
@@ -122,7 +122,7 @@
           Konfirmasi kata sandi tidak cocok.
         </p>
         <p x-show="isMatch" x-cloak class="text-[11px] font-medium text-success">
-          ✓ Kata sandi cocok.
+          âœ“ Kata sandi cocok.
         </p>
       </div>
 

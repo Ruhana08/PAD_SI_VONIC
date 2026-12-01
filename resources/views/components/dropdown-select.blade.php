@@ -99,7 +99,7 @@
        x-transition:leave="transition ease-in duration-100"
        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
        x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
-       class="absolute left-0 top-full z-50 mt-1 max-h-60 overflow-y-auto w-full min-w-full rounded-sm border border-primary-1 bg-white shadow-menu">
+       class="absolute left-0 top-full z-50 mt-1 max-h-60 overflow-y-auto w-full min-w-full rounded-sm border border-primary-1 bg-white shadow-modal">
 
     <div class="flex flex-col py-0.5">
       <template x-for="(opt, idx) in options" :key="idx">

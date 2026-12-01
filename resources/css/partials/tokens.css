@@ -1,0 +1,46 @@
+@theme {
+  --font-sans: 'Be Vietnam Pro', sans-serif;
+
+  /* Primary */
+  --color-primary-1: #196BEF;
+  --color-primary-2: #669CF4;
+  --color-primary-3: #EAF2FF;
+  --color-primary-4: #0C5BDA;
+  --color-primary-soft: #F0F5FF;
+  --color-primary-track: #D6E4FA;
+
+  /* Secondary */
+  --color-secondary-1: #053788;
+  --color-secondary-2: #2F5085;
+  --color-secondary-3: #082450;
+
+  /* Neutral (Konsisten ejaan grey) */
+  --color-grey-1: #DBDBDB;
+  --color-grey-2: #848484;
+  --color-grey-soft: #FAFAFA;
+  --color-grey-deep: #6D6D6D;
+  --color-grey-dark: #4A4A4A;
+  --color-border-card: #E5EAF2;
+  --color-scroll-thumb: #CBD5E1;
+  --color-scroll-thumb-hover: #94A3B8;
+  --color-black: #191919;
+
+  /* Accent */
+  --color-danger: #FE2323;
+  --color-danger-soft: #FFC2C2;
+  --color-danger-bg: #FFF1F2;
+  --color-danger-dark: #B91C1C;
+  --color-warning: #FFF70E;
+  --color-success-soft: #DAFFD1;
+  --color-success: #188F00;
+
+  /* Radius (Compact & Crisp: 4px / 8px / 12px) */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-lg: 12px;
+
+  /* Shadow - 3 Level Baku (Ghost Blue Clean) */
+  --shadow-card: 0 6px 24px -4px rgba(25, 107, 239, 0.07), 0 2px 6px -1px rgba(5, 55, 136, 0.04);
+  --shadow-modal: 0 12px 32px -4px rgba(5, 55, 136, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
+  --shadow-primary-glow: 0 8px 14px -2px rgba(25, 107, 239, 0.22);
+}

@@ -29,7 +29,7 @@
   {{-- Peringkat 01 Hero Card (Jika kembar di posisi 1, tampil horizontal) --}}
   @if ($rank1Count === 1)
     @php $r1 = $rank1Options->first(); @endphp
-    <div class="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-control">
+    <div class="flex flex-col gap-3 rounded-sm bg-white p-4 shadow-card">
       <span class="text-3xl font-bold leading-none text-primary-1">01</span>
       <p class="text-sm font-semibold leading-snug text-black">{{ $r1['name'] }}</p>
 
@@ -43,7 +43,7 @@
   @elseif ($rank1Count > 1)
     <div class="grid gap-2.5 {{ $rank1Count === 2 ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' }}">
       @foreach ($rank1Options as $r1)
-        <div class="flex flex-col justify-between gap-2.5 rounded-xl bg-white p-3.5 shadow-control">
+        <div class="flex flex-col justify-between gap-2.5 rounded-sm bg-white p-3.5 shadow-card">
           <div class="space-y-1.5">
             <span class="text-2xl font-bold leading-none text-primary-1">01</span>
             <p class="text-xs font-semibold leading-snug text-black break-words">{{ $r1['name'] }}</p>
@@ -62,7 +62,7 @@
 
   {{-- Peringkat 02, 03, dst (Dense ranking: 1, 1, 2) --}}
   @foreach ($otherRanks as $opt)
-    <div class="flex flex-col gap-2 rounded-xl bg-white p-4 shadow-control">
+    <div class="flex flex-col gap-2 rounded-sm bg-white p-4 shadow-card">
       <div class="flex items-center justify-between">
         <span class="text-xl font-semibold text-grey-deep">{{ str_pad($opt['rank'], 2, '0', STR_PAD_LEFT) }}</span>
         <span class="text-base font-bold text-black">{{ $opt['percent'] }}%</span>

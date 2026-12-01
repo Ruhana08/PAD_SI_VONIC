@@ -67,7 +67,7 @@
        x-transition:leave-start="opacity-100"
        x-transition:leave-end="opacity-0"
        data-turbo-temporary
-       class="fixed top-6 right-6 z-50 max-w-sm w-full rounded-[10px] border {{ $styles['border'] }} {{ $styles['bg'] }} p-4 shadow-toast"
+       class="fixed top-6 right-6 z-50 max-w-sm w-full rounded-sm border {{ $styles['border'] }} {{ $styles['bg'] }} p-4 shadow-modal"
        role="alert">
 
     <div class="flex items-start gap-3">

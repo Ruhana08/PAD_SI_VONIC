@@ -30,6 +30,7 @@ class PeriodePolling extends Model
 
     protected $appends = [
         'pilihan_kelompok',
+        'status_tampil',
     ];
 
     public function getPilihanKelompokAttribute()
@@ -98,5 +99,49 @@ class PeriodePolling extends Model
     public function hasEnded(): bool
     {
         return now('Asia/Jakarta')->gte($this->getEndAt());
+    }
+
+    /**
+     * Status tampilan yang dihitung dari waktu — tidak butuh cron.
+     * draft   → 'Draft'
+     * aktif   + belum dimulai → 'Terjadwal'
+     * aktif   + sedang berjalan → 'Aktif'
+     * aktif   + sudah lewat (nyangkut) → 'Selesai'
+     * selesai (force-finish) → 'Selesai'
+     */
+    public function getStatusTampilAttribute(): string
+    {
+        if ($this->status === 'draft') return 'Draft';
+        if ($this->status === 'selesai') return 'Selesai';
+        // status = 'aktif' — hitung dari waktu
+        $now = now('Asia/Jakarta');
+        if ($now->lt($this->getStartAt())) return 'Terjadwal';
+        if ($now->lte($this->getEndAt()))  return 'Aktif';
+        return 'Selesai'; // aktif di DB tapi waktunya sudah lewat
+    }
+
+    public function bolehEditIsi(): bool
+    {
+        return in_array($this->status_tampil, ['Draft', 'Terjadwal'], true);
+    }
+
+    public function bolehEditTanggal(): bool
+    {
+        return in_array($this->status_tampil, ['Draft', 'Terjadwal', 'Aktif'], true);
+    }
+
+    public function bolehBatalkanJadwal(): bool
+    {
+        return $this->status_tampil === 'Terjadwal';
+    }
+
+    public function bolehAkhiri(): bool
+    {
+        return $this->status_tampil === 'Aktif';
+    }
+
+    public function bolehHapus(): bool
+    {
+        return in_array($this->status_tampil, ['Draft', 'Selesai'], true);
     }
 }

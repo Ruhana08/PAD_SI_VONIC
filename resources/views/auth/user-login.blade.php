@@ -3,7 +3,7 @@
 @section('title', 'Log In Sivitas')
 
 @section('content')
-<div class="w-full max-w-[550px] rounded-[24px] bg-white p-6 sm:p-8 shadow-[0px_11px_20px_0px_rgba(0,0,0,0.09),0px_3px_6px_0px_rgba(0,0,0,0.1)] border border-gray-100 flex flex-col items-center gap-6"
+<div class="w-full max-w-[550px] rounded-lg bg-white p-6 sm:p-8 shadow-[0px_11px_20px_0px_rgba(0,0,0,0.09),0px_3px_6px_0px_rgba(0,0,0,0.1)] border border-gray-100 flex flex-col items-center gap-6"
      x-data="{
         errorMsg: '{{ session('error') }}',
         infoMsg: '',
@@ -46,7 +46,7 @@
     <span x-text="errorMsg"></span>
   </x-alert>
 
-  {{-- 3. CTA — Langsung redirect ke Google OAuth, tanpa popup --}}
+  {{-- 3. CTA â€” Langsung redirect ke Google OAuth, tanpa popup --}}
   <div class="w-full">
     <a href="{{ route('auth.google') }}"
        class="group relative flex h-[52px] w-full items-center justify-center gap-3 rounded-[12px] bg-gradient-main-blue px-6 font-semibold text-white shadow-primary-glow transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer">

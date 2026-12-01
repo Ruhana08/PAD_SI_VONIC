@@ -1,0 +1,85 @@
+/* ==========================================================================
+   CARD STANDARDIZATION (4 Varian Compact — Ghost Blue Clean)
+   Tipografi Card Baku:
+   - .card-title      : 18px (1.125rem), bold, hitam (#191919)
+   - .card-title-hero : 18px (1.125rem), bold, primary-1 (khusus card fokus utama/hero)
+   - .card-sub-label  : 12px, semibold, primary-1 (khusus label yang mendampingi metrik/angka)
+   - .card-sub-note   : 12px, medium, grey-deep (#6D6D6D, kontras >= 5:1)
+   - .card-sub-value  : 14px, bold, hitam (#191919)
+   ========================================================================== */
+@layer components {
+  .card-panel {
+    background-color: #ffffff;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+  }
+
+  .card-hero {
+    border-radius: var(--radius-lg);
+    background-color: var(--color-primary-1);
+    color: #ffffff;
+    box-shadow: var(--shadow-card);
+  }
+
+  .card-sub {
+    background-color: var(--color-primary-soft);
+    border-radius: var(--radius-sm);
+  }
+
+  .card-choice {
+    border-radius: var(--radius-sm);
+    background-color: #ffffff;
+    border: 1px solid var(--color-grey-1);
+    padding: 1.125rem 1.25rem;
+    transition: all 0.2s ease-in-out;
+    cursor: pointer;
+  }
+  .card-choice:hover {
+    border-color: var(--color-primary-2);
+  }
+  .card-choice.is-active,
+  .card-choice.active {
+    border-color: var(--color-primary-1);
+    background-color: color-mix(in srgb, var(--color-primary-3) 45%, transparent);
+    outline: 2px solid var(--color-primary-1);
+  }
+
+  .card-title {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    color: var(--color-black);
+  }
+
+  .card-title-hero {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    color: var(--color-primary-1);
+  }
+
+  .card-sub-label {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: var(--color-primary-1);
+  }
+
+  .card-sub-note {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--color-grey-deep);
+  }
+
+  .card-sub-value {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+    color: var(--color-black);
+  }
+
+  .bg-gradient-main-blue {
+    background: linear-gradient(90deg, var(--color-secondary-1) 0%, var(--color-primary-1) 100%);
+  }
+}

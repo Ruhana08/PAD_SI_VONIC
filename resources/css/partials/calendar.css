@@ -1,0 +1,76 @@
+/* ==========================================================================
+   FLATPICKR INLINE CALENDAR (VONIC THEME)
+   ========================================================================== */
+@layer components {
+  .vonic-calendar-wrap .flatpickr-calendar.inline {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none;
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--radius-lg);
+    padding: 0.75rem;
+    background: #ffffff;
+    font-family: var(--font-sans);
+  }
+  .vonic-calendar-wrap .flatpickr-rContainer {
+    width: 100% !important;
+  }
+  .vonic-calendar-wrap .flatpickr-months {
+    padding-bottom: 0.5rem;
+  }
+  .vonic-calendar-wrap .flatpickr-current-month {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-black);
+  }
+  .vonic-calendar-wrap .flatpickr-weekdays,
+  .vonic-calendar-wrap .flatpickr-days,
+  .vonic-calendar-wrap .dayContainer {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+  }
+  .vonic-calendar-wrap .flatpickr-day {
+    max-width: none;
+    height: 2.375rem;
+    line-height: 2.375rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-black);
+  }
+  .vonic-calendar-wrap .flatpickr-day.today {
+    border-color: var(--color-primary-1);
+    color: var(--color-primary-1);
+    font-weight: 700;
+  }
+  .vonic-calendar-wrap .flatpickr-day.selected,
+  .vonic-calendar-wrap .flatpickr-day.startRange,
+  .vonic-calendar-wrap .flatpickr-day.endRange {
+    background: var(--color-primary-1);
+    border-color: var(--color-primary-1);
+    color: #ffffff;
+    font-weight: 700;
+  }
+  .vonic-calendar-wrap .flatpickr-day.inRange {
+    background: var(--color-primary-3);
+    border-color: var(--color-primary-3);
+    color: var(--color-primary-1);
+    box-shadow: -5px 0 0 var(--color-primary-3), 5px 0 0 var(--color-primary-3);
+  }
+  .vonic-calendar-wrap .flatpickr-day.flatpickr-disabled,
+  .vonic-calendar-wrap .flatpickr-day.flatpickr-disabled:hover {
+    color: var(--color-danger-dark);
+    background: var(--color-danger-bg);
+    text-decoration: line-through;
+    opacity: 0.75;
+    cursor: not-allowed;
+  }
+  .vonic-calendar-wrap .flatpickr-day.prevMonthDay.flatpickr-disabled,
+  .vonic-calendar-wrap .flatpickr-day.nextMonthDay.flatpickr-disabled {
+    background: transparent;
+    color: var(--color-scroll-thumb);
+    text-decoration: none;
+    opacity: 0.5;
+  }
+}

@@ -43,7 +43,8 @@ Route::get('/home', function () {
         ->orderBy('tanggal_mulai', 'desc')
         ->get();
 
-    $pollingAktif = $semua->first(fn ($p) => $p->status === 'aktif' && $p->isStarted());
+    // Polling aktif: sudah dimulai DAN belum selesai
+    $pollingAktif = $semua->first(fn ($p) => $p->status === 'aktif' && $p->isStarted() && !$p->hasEnded());
     if (! $pollingAktif) {
         $pollingAktif = $semua->filter(function ($p) {
             if ($p->status !== 'selesai') return false;
@@ -104,6 +105,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/polling/arsip', [PollingArsipController::class, 'index'])->name('polling.arsip');
         Route::post('/polling/arsip/akses', [PollingArsipController::class, 'updateAccess'])->name('polling.arsip.access');
         Route::post('/polling/{id}/publish', [PollingArsipController::class, 'publish'])->name('polling.publish');
+        Route::post('/polling/{id}/cancel-schedule', [PollingArsipController::class, 'cancelSchedule'])->name('polling.cancel-schedule');
         Route::delete('/polling/{id}', [PollingArsipController::class, 'destroy'])->name('polling.destroy');
         Route::get('/polling/{id}', fn () => redirect()->route('admin.polling.arsip'))->whereNumber('id');
         Route::get('/polling/create', [PollingController::class, 'create'])->name('polling.create');

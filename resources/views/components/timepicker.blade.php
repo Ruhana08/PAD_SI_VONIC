@@ -24,19 +24,20 @@
        },
        onTypeInput(e) {
          this.typed = e.target.value;
-         const v = e.target.value.trim();
+         const v = e.target.value.trim().replace(/\./g, ':');
          if (/^([01]?\d|2[0-3]):([0-5]\d)$/.test(v)) {
            const [h, m] = v.split(':');
            this.val = String(h).padStart(2, '0') + ':' + m;
          }
        },
        onBlur() {
-         if (/^([01]?\d|2[0-3]):([0-5]\d)$/.test(this.typed.trim())) {
-           const [h, m] = this.typed.trim().split(':');
+         const normalized = this.typed.trim().replace(/\./g, ':');
+         if (/^([01]?\d|2[0-3]):([0-5]\d)$/.test(normalized)) {
+           const [h, m] = normalized.split(':');
            this.val = String(h).padStart(2, '0') + ':' + m;
            this.typed = this.val;
          } else {
-           this.typed = this.val || '08:00';
+           this.typed = this.val || '00:00';
          }
        },
        pickTime(t) {

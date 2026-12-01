@@ -210,9 +210,13 @@ function riwayatPageApp() {
                 ? String(wisataUtama.benefit).split(',').map(b => b.trim()).filter(Boolean)
                 : [];
 
-            const rawDurasi = wisataUtama && wisataUtama.durasi_perjalanan ? String(wisataUtama.durasi_perjalanan) : '';
+            const rawDurasi = wisataUtama && wisataUtama.durasi_perjalanan ? String(wisataUtama.durasi_perjalanan).trim() : '';
             const durasiFormatted = rawDurasi
-                ? (rawDurasi.toLowerCase().includes('jam') ? rawDurasi : rawDurasi + ' Jam')
+                ? (/^\d+([.,]\d+)?$/.test(rawDurasi) ? rawDurasi + ' Hari' : rawDurasi)
+                : '—';
+            const rawJarak = wisataUtama && wisataUtama.jarak ? String(wisataUtama.jarak).trim() : '';
+            const jarakFormatted = rawJarak
+                ? (/^\d+([.,]\d+)?$/.test(rawJarak) ? rawJarak + ' Km' : rawJarak)
                 : '—';
 
             this.activeHistoryItem = {
@@ -228,16 +232,15 @@ function riwayatPageApp() {
                 },
                 wisata: {
                     title: wisataUtama ? wisataUtama.nama_destinasi : '—',
-                    kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : 'Wisata',
-                    provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : null,
+                    kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : '—',
+                    provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : '—',
                     image: wisataUtama ? (wisataUtama.foto_url || wisataUtama.foto_destinasi || '') : '',
                     gallery: wisataGaleri,
-                    lokasi: wisataUtama ? (wisataUtama.lokasi || wisataUtama.provinsi || '—') : '—',
-                    jarak: wisataUtama && wisataUtama.jarak ? (String(wisataUtama.jarak).toLowerCase().includes('km') ? wisataUtama.jarak : wisataUtama.jarak + ' Km') : '—',
+                    lokasi: wisataUtama && wisataUtama.lokasi ? wisataUtama.lokasi : '—',
+                    jarak: jarakFormatted,
                     durasi: durasiFormatted,
-                    dikunjungi: wisataUtama && wisataUtama.total_kunjungan ? wisataUtama.total_kunjungan : null,
                     benefits: benefitList,
-                    biaya: (wisataUtama && wisataUtama.harga) ? ('Rp ' + Number(wisataUtama.harga).toLocaleString('id-ID')) : '—'
+                    cashback: (wisataUtama && wisataUtama.harga) ? ('Rp ' + Number(wisataUtama.harga).toLocaleString('id-ID')) : '—'
                 }
             };
             this.showResultModal = true;

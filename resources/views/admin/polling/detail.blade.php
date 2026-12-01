@@ -247,45 +247,45 @@
     <x-table-pagination :paginator="$activities" class="mt-4" />
 
     <div class="mt-4 overflow-x-auto">
-      <table class="w-full min-w-[950px] border-separate border-spacing-y-2 text-xs">
+      <table class="w-full min-w-[950px]">
         <thead>
-          <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-center">
-            <th class="rounded-l-sm py-3 px-3 text-center w-14">NO.</th>
-            <th class="py-3 px-4 text-center">DOSEN / SIVITAS</th>
-            <th class="py-3 px-4 text-center">EMAIL</th>
-            <th class="py-3 px-3 text-center">PESERTA</th>
-            <th class="py-3 px-3 text-center">TEMPAT WISATA</th>
-            <th class="py-3 px-4 text-center">DESAIN KAOS</th>
-            <th class="py-3 px-4 text-center">UKURAN</th>
-            <th class="rounded-r-sm py-3 px-3 text-center w-28">STATUS</th>
+          <tr>
+            <th class="rounded-l-sm w-14">NO.</th>
+            <th>DOSEN / SIVITAS</th>
+            <th>EMAIL</th>
+            <th>PESERTA</th>
+            <th>TEMPAT WISATA</th>
+            <th>DESAIN KAOS</th>
+            <th>UKURAN</th>
+            <th class="rounded-r-sm w-28">STATUS</th>
           </tr>
         </thead>
         <tbody>
           @forelse ($activities as $a)
-            <tr class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white">
-              <td class="border-b border-gray-100 py-3 px-3 text-left">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black shadow-xs">
+            <tr class="bg-white">
+              <td class="border-b border-gray-100 text-center">
+                <span class="cell-number inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white shadow-xs">
                   {{ str_pad($activities->firstItem() + $loop->index, 2, '0', STR_PAD_LEFT) }}
                 </span>
               </td>
 
-              <td class="border-b border-gray-100 py-3 px-4 font-semibold text-black text-left">
+              <td class="cell-primary border-b border-gray-100 text-left">
                 {{ $a['name'] }}
               </td>
 
-              <td class="border-b border-gray-100 py-3 px-4 text-xs text-grey-deep text-left">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['email'] }}
               </td>
 
-              <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['peserta'] }}
               </td>
 
-              <td class="border-b border-gray-100 py-3 px-3 text-left font-medium text-black">
+              <td class="cell-secondary border-b border-gray-100 text-left">
                 {{ $a['wisata'] }}
               </td>
 
-              <td class="border-b border-gray-100 py-3 px-4 text-left font-semibold text-primary-1">
+              <td class="border-b border-gray-100 text-left font-semibold text-primary-1">
                 {{ $a['kaos'] }}
               </td>
 

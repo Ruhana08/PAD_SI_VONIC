@@ -113,37 +113,37 @@ function kelolaAdminPage(admins) {
 
     {{-- Tabel Admin --}}
     <div class="mt-5 overflow-x-auto">
-      <table class="w-full min-w-[760px] border-separate border-spacing-y-2 text-xs">
+      <table class="w-full min-w-[760px]">
         <thead>
-          <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-center">
-            <th class="rounded-l-sm py-3 px-3 w-px whitespace-nowrap">NO.</th>
-            <th class="py-3 px-4 text-left">NAMA ADMIN</th>
-            <th class="py-3 px-4 text-left">EMAIL INSTITUSI</th>
-            <th class="py-3 px-3 text-center w-px whitespace-nowrap">PERAN</th>
-            <th class="py-3 px-4 text-center w-px whitespace-nowrap">TERDAFTAR</th>
-            <th class="rounded-r-sm py-3 px-3 text-center w-px whitespace-nowrap">AKSI</th>
+          <tr>
+            <th class="rounded-l-sm w-px whitespace-nowrap">NO.</th>
+            <th>NAMA ADMIN</th>
+            <th>EMAIL INSTITUSI</th>
+            <th class="w-px whitespace-nowrap">PERAN</th>
+            <th class="w-px whitespace-nowrap">TERDAFTAR</th>
+            <th class="rounded-r-sm w-px whitespace-nowrap">AKSI</th>
           </tr>
         </thead>
         <tbody>
           <template x-for="(adm, idx) in admins" :key="adm.id">
-            <tr class="bg-white transition-colors duration-150 hover:bg-[#F3F7FF]">
-              <td class="border-b border-gray-100 py-3.5 px-3 text-center">
-                <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black shadow-xs"
+            <tr class="bg-white">
+              <td class="border-b border-gray-100 text-center">
+                <span class="cell-number inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white shadow-xs"
                       x-text="String(idx + 1).padStart(2, '0')"></span>
               </td>
-              <td class="border-b border-gray-100 py-3.5 px-4 font-semibold text-black max-w-[220px]">
+              <td class="cell-primary border-b border-gray-100 max-w-[220px] text-left">
                 <div class="flex items-center gap-2">
                   <span class="truncate" x-text="adm.nama"></span>
                   <span x-show="adm.is_self" x-cloak class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-grey-deep">Anda</span>
                 </div>
               </td>
-              <td class="border-b border-gray-100 py-3.5 px-4 text-grey-deep max-w-[240px] truncate" x-text="adm.email"></td>
-              <td class="border-b border-gray-100 py-3.5 px-3 text-center">
-                <span class="inline-flex items-center rounded-[6px] px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+              <td class="cell-secondary border-b border-gray-100 max-w-[240px] truncate text-left" x-text="adm.email"></td>
+              <td class="border-b border-gray-100 text-center">
+                <span class="inline-flex items-center rounded-sm px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
                       :class="adm.is_master ? 'bg-secondary-1 text-white' : 'bg-primary-3 text-primary-1'"
                       x-text="adm.is_master ? 'Master Admin' : 'Admin'"></span>
               </td>
-              <td class="border-b border-gray-100 py-3.5 px-4 text-center text-grey-deep" x-text="adm.created_at"></td>
+              <td class="cell-secondary border-b border-gray-100 text-center" x-text="adm.created_at"></td>
               <td class="border-b border-gray-100 py-3.5 px-3 text-center">
                 <div class="flex items-center justify-center gap-1.5">
                   <button type="button"

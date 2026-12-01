@@ -98,7 +98,7 @@
                     </div>
                     <template x-if="editMode">
                         <div class="mt-2 flex flex-col items-center gap-1.5">
-                            <p class="text-[11px] text-grey-2">Format JPG/PNG, maksimal 2 MB</p>
+                            <p class="text-[11px] text-grey-2">Format JPG/JPEG/PNG/WEBP, maksimal 2 MB</p>
                             <button type="button"
                                     x-show="!removeFoto && !photoFailed && (form.fotoPreview || profile.foto_url || profile.foto)"
                                     @click="removeFoto = true; form.fotoPreview = null; form.fotoFile = null;"
@@ -262,135 +262,8 @@
 
     </div>
 
-    <!-- ═════════════════════════════════════════════════════════════ -->
-    <!-- MODAL POPUP: DETAIL PILIHAN SUARA POLING                    -->
-    <!-- ═════════════════════════════════════════════════════════════ -->
-    <div x-show="modalRiwayatOpen" x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs transition-opacity"
-        @keydown.escape.window="tutupModalDetail()">
-
-        <!-- Backdrop -->
-        <div class="fixed inset-0" @click="tutupModalDetail()"></div>
-
-        <!-- Box Modal -->
-        <div class="relative z-10 w-full max-w-xl bg-white rounded-2xl overflow-hidden shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-200"
-            @click.stop>
-
-            <!-- Header Modal -->
-            <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 bg-white">
-                <div>
-                    <h3 class="text-base font-bold text-black"
-                        x-text="detailDipilih?.periode_polling?.nama_periode ?? 'Detail Riwayat Suara'"></h3>
-                    <p class="text-xs text-grey-2 mt-0.5">
-                        Waktu Submit: <span class="font-medium text-black"
-                            x-text="formatWaktu(detailDipilih?.waktu_submit)"></span>
-                    </p>
-                </div>
-                <button type="button" @click="tutupModalDetail()"
-                    class="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-grey-dark transition-colors hover:bg-danger hover:text-white cursor-pointer">
-                    <x-solar-close-circle-linear class="h-5 w-5" />
-                </button>
-            </div>
-
-            <!-- Body Modal (Isi Pilihan Tiap Kategori) -->
-            <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-
-                <!-- 1. Kategori Peserta -->
-                <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-4">
-                    <span
-                        class="inline-block rounded-md bg-primary-1 px-2.5 py-1 text-[11px] font-bold text-white mb-2">
-                        Pilihan Peserta
-                    </span>
-                    <p x-show="detailDipilih?.periode_polling?.config?.peserta?.question" x-cloak
-                       class="text-[11px] text-grey-deep mb-1"
-                       x-text="detailDipilih?.periode_polling?.config?.peserta?.question"></p>
-                    <p class="text-xs sm:text-sm font-bold text-primary-1"
-                       x-text="detailDipilih?.pilihan_kelompok || '—'"></p>
-                </div>
-
-                <!-- 2. Kategori Paket Wisata Terpilih -->
-                <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
-                    <span
-                        class="inline-block rounded-md bg-primary-1 px-2.5 py-1 text-[11px] font-bold text-white mb-3">
-                        Pilihan Paket Wisata
-                    </span>
-                    <div class="flex items-start gap-4">
-                        <template x-if="resolveFoto(detailDipilih?.paket_wisata)">
-                            <img :src="resolveFoto(detailDipilih?.paket_wisata)"
-                                alt="Foto Paket Wisata"
-                                class="h-20 w-28 rounded-lg object-cover shrink-0 border border-gray-100">
-                        </template>
-                        <div class="space-y-1 min-w-0">
-                            <h4 class="text-sm font-bold text-black"
-                                x-text="detailDipilih?.paket_wisata?.nama_destinasi ?? '—'"></h4>
-                            <p class="text-xs text-grey-deep"
-                                x-text="detailDipilih?.paket_wisata?.provinsi || detailDipilih?.paket_wisata?.lokasi || '—'">
-                            </p>
-                            <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-grey-2">
-                                <span class="rounded bg-gray-100 px-2 py-0.5"
-                                    x-text="'Jarak: ' + (detailDipilih?.paket_wisata?.jarak ? detailDipilih.paket_wisata.jarak + ' Km' : '—')"></span>
-                                <span class="rounded bg-gray-100 px-2 py-0.5"
-                                    x-text="'Durasi: ' + (detailDipilih?.paket_wisata?.durasi_perjalanan ? detailDipilih.paket_wisata.durasi_perjalanan + ' Jam' : '—')"></span>
-                                <span class="rounded bg-primary-3 px-2 py-0.5 font-bold text-primary-1"
-                                    x-text="'Harga: Rp ' + Number(detailDipilih?.paket_wisata?.harga || 0).toLocaleString('id-ID')"></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 3. Kategori Kaos & Ukuran -->
-                <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
-                    <span
-                        class="inline-block rounded-md bg-primary-1 px-2.5 py-1 text-[11px] font-bold text-white mb-3">
-                        Pilihan Kaos & Ukuran
-                    </span>
-                    <div class="flex items-start gap-4">
-                        <template x-if="resolveFoto(detailDipilih?.desain_kaos)">
-                            <img :src="resolveFoto(detailDipilih?.desain_kaos)"
-                                alt="Foto Desain Kaos"
-                                class="h-20 w-20 rounded-lg object-cover shrink-0 border border-gray-100">
-                        </template>
-                        <div class="space-y-2 min-w-0 flex-1">
-                            <h4 class="text-sm font-bold text-black"
-                                x-text="detailDipilih?.desain_kaos?.nama_desain ?? '—'"></h4>
-
-                            <!-- Rincian Ukuran Kaos -->
-                            <div class="space-y-1">
-                                <span class="block text-[11px] font-semibold text-grey-2">Daftar Ukuran:</span>
-                                <div class="flex flex-wrap gap-1.5">
-                                    <template x-if="getDetailUkuran(detailDipilih).length > 0">
-                                        <template x-for="dk in getDetailUkuran(detailDipilih)"
-                                            :key="dk.id_detail || dk.id_ukuran">
-                                            <span
-                                                class="inline-flex items-center gap-1 rounded-md border border-primary-1 bg-primary-3/30 px-2.5 py-1 text-xs font-bold text-primary-1">
-                                                <span x-text="dk.ukuran_kaos?.kode_ukuran ?? 'Ukuran'"></span>
-                                                <span class="rounded bg-primary-1 px-1.5 py-0.2 text-[10px] text-white"
-                                                    x-text="dk.jumlah + 'x'"></span>
-                                            </span>
-                                        </template>
-                                    </template>
-                                    <template x-if="getDetailUkuran(detailDipilih).length === 0">
-                                        <template x-if="detailDipilih?.ukuran_kaos?.kode_ukuran">
-                                            <span
-                                                class="inline-flex items-center gap-1 rounded-md border border-primary-1 bg-primary-3/30 px-2.5 py-1 text-xs font-bold text-primary-1">
-                                                <span x-text="detailDipilih.ukuran_kaos.kode_ukuran"></span>
-                                                <span class="rounded bg-primary-1 px-1.5 py-0.2 text-[10px] text-white">1x</span>
-                                            </span>
-                                        </template>
-                                    </template>
-                                    <template x-if="getDetailUkuran(detailDipilih).length === 0 && !detailDipilih?.ukuran_kaos?.kode_ukuran">
-                                        <span class="text-xs text-grey-deep">—</span>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-        </div>
-    </div>
+    {{-- Modal Detail Pilihan User (Menggunakan Model Modal Sederhana yang Sama) --}}
+    <x-modal-hasil-voting show="modalRiwayatOpen" close="tutupModalDetail()" item="detailDipilih" />
 </div>
 
 <script>
@@ -420,7 +293,67 @@
             detailDipilih: null,
 
             bukaModalDetail(item) {
-                this.detailDipilih = item;
+                const pw = item?.paket_wisata || {};
+                const dk = item?.desain_kaos || {};
+                const rawDurasi = pw.durasi_perjalanan ? String(pw.durasi_perjalanan).trim() : '';
+                const durasiStr = rawDurasi ? (/^\d+([.,]\d+)?$/.test(rawDurasi) ? rawDurasi + ' Hari' : rawDurasi) : '—';
+                const rawJarak = pw.jarak ? String(pw.jarak).trim() : '';
+                const jarakStr = rawJarak ? (/^\d+([.,]\d+)?$/.test(rawJarak) ? rawJarak + ' Km' : rawJarak) : '—';
+                const benefitList = pw.benefit
+                    ? (Array.isArray(pw.benefit) ? pw.benefit : String(pw.benefit).split(',').map(b => b.trim()).filter(Boolean))
+                    : [];
+
+                const resolveGalleryList = (obj) => {
+                    if (!obj || !Array.isArray(obj.galeri)) return [];
+                    const seen = new Set();
+                    return obj.galeri.map(g => {
+                        const raw = String(g.url_foto || g.foto || '').trim();
+                        if (!raw) return '';
+                        const normalized = (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/') || raw.startsWith('data:'))
+                            ? raw
+                            : '/storage/' + raw.replace(/^\/+/, '');
+                        return normalized;
+                    }).filter(u => {
+                        if (!u) return false;
+                        const k = u.replace(/^https?:\/\/[^\/]+/i, '').replace(/^\//, '');
+                        if (seen.has(k)) return false;
+                        seen.add(k);
+                        return true;
+                    });
+                };
+
+                const ukuranArr = this.getDetailUkuran(item);
+                const sizes = ukuranArr.length > 0
+                    ? ukuranArr.map(u => ({ kode: u.ukuran_kaos?.kode_ukuran || 'Ukuran', jumlah: u.jumlah || 1 }))
+                    : (item?.ukuran_kaos?.kode_ukuran ? [{ kode: item.ukuran_kaos.kode_ukuran, jumlah: 1 }] : []);
+
+                this.detailDipilih = {
+                    is_user_choice: true,
+                    title: item?.periode_polling?.nama_periode || 'Riwayat Pilihan',
+                    submitted_at: this.formatWaktu(item?.waktu_submit),
+                    status_periode: item?.periode_polling?.status || '—',
+                    participants: 1,
+                    peserta_question: item?.periode_polling?.config?.peserta?.question || '',
+                    peserta_type: item?.pilihan_kelompok || '—',
+                    kaos: {
+                        title: dk.nama_desain || '—',
+                        image: this.resolveFoto(dk),
+                        gallery: resolveGalleryList(dk),
+                        sizes: sizes,
+                    },
+                    wisata: {
+                        title: pw.nama_destinasi || '—',
+                        kategori: pw.kategori || '—',
+                        provinsi: pw.provinsi || '—',
+                        lokasi: pw.lokasi || '—',
+                        jarak: jarakStr,
+                        durasi: durasiStr,
+                        cashback: pw.harga ? ('Rp ' + Number(pw.harga).toLocaleString('id-ID')) : '—',
+                        benefits: benefitList,
+                        image: this.resolveFoto(pw),
+                        gallery: resolveGalleryList(pw),
+                    }
+                };
                 this.modalRiwayatOpen = true;
             },
             tutupModalDetail() {

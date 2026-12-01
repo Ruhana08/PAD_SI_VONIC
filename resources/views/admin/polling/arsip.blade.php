@@ -4,13 +4,13 @@
 
 @section('content')
 @php
-  // Cek apakah ada polling yang saat ini aktif
-  $hasActivePolling = $polls->contains(fn($p) => $p['status'] === 'Aktif');
+  // Cek apakah ada polling yang saat ini aktif atau terjadwal
+  $hasActivePolling = $polls->contains(fn($p) => in_array($p['status'], ['Aktif', 'Terjadwal']));
 @endphp
 
 <div class="space-y-6"
      x-data="{
-       modalMode: null, // null | 'delete_draft' | 'delete_active' | 'delete_completed' | 'view_result'
+       modalMode: null, // null | 'delete_draft' | 'cancel_schedule' | 'delete_active' | 'delete_completed' | 'view_result'
        targetPoll: null,
        activeHistoryItem: null,
        previewImage: null,
@@ -19,11 +19,19 @@
          this.targetPoll = poll;
          if (poll.status === 'Aktif') {
            this.modalMode = 'delete_active';
+         } else if (poll.status === 'Terjadwal') {
+           this.modalMode = 'cancel_schedule';
          } else if (poll.status === 'Draft') {
            this.modalMode = 'delete_draft';
          } else {
            this.modalMode = 'delete_completed';
          }
+       },
+
+       confirmCancelSchedule() {
+         if (!this.targetPoll?.id_periode) return;
+         this.$refs.cancelScheduleForm.action = '/admin/polling/' + this.targetPoll.id_periode + '/cancel-schedule';
+         this.$refs.cancelScheduleForm.submit();
        },
 
        confirmDelete() {
@@ -51,30 +59,30 @@
     {{-- Card Tabel Status Polling --}}
     <x-card class="p-6 shadow-sm">
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[920px] border-separate border-spacing-y-2 text-xs">
+        <table class="w-full min-w-[920px]">
           <thead>
-            <tr class="bg-secondary-1 text-white text-xs font-bold tracking-wider text-center">
-              <th class="rounded-l-sm py-3 px-3 text-center w-px whitespace-nowrap">NO.</th>
-              <th class="py-3 px-4 text-center min-w-[240px]">POLLING</th>
-              <th class="py-3 px-4 text-center w-px whitespace-nowrap">WAKTU MULAI</th>
-              <th class="py-3 px-4 text-center w-px whitespace-nowrap">WAKTU SELESAI</th>
-              <th class="py-3 px-3 text-center w-px whitespace-nowrap">STATUS</th>
-              <th class="rounded-r-sm py-3 px-3 text-center w-px whitespace-nowrap">AKSI</th>
+            <tr>
+              <th class="rounded-l-sm w-px whitespace-nowrap">NO.</th>
+              <th class="min-w-[240px]">POLLING</th>
+              <th class="w-px whitespace-nowrap">WAKTU MULAI</th>
+              <th class="w-px whitespace-nowrap">WAKTU SELESAI</th>
+              <th class="w-px whitespace-nowrap">STATUS</th>
+              <th class="rounded-r-sm w-px whitespace-nowrap">AKSI</th>
             </tr>
           </thead>
           <tbody>
             @forelse ($polls as $p)
-              <tr class="transition-colors duration-150 hover:bg-[#F3F7FF] bg-white">
+              <tr class="bg-white">
                 {{-- No. --}}
-                <td class="border-b border-gray-100 py-3.5 px-3 text-center">
-                  <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white text-xs font-semibold text-black shadow-xs">
+                <td class="border-b border-gray-100 text-center">
+                  <span class="cell-number inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white shadow-xs">
                     {{ str_pad($polls->firstItem() + $loop->index, 2, '0', STR_PAD_LEFT) }}
                   </span>
                 </td>
 
-                {{-- Polling Name (Bisa diklik untuk melihat analitik jika Aktif atau Selesai) --}}
-                <td class="border-b border-gray-100 py-3.5 px-4 font-semibold text-black">
-                  @if ($p['status'] === 'Aktif' || $p['status'] === 'Selesai')
+                {{-- Polling Name (Bisa diklik untuk melihat analitik jika Aktif, Terjadwal, atau Selesai) --}}
+                <td class="cell-primary border-b border-gray-100">
+                  @if (in_array($p['status'], ['Aktif', 'Terjadwal', 'Selesai']))
                     <a href="{{ route('admin.polling.detail', ['id' => $p['id_periode']]) }}" class="hover:text-primary-1 hover:underline transition-colors" title="Lihat Statistik & Analitik Lengkap">
                       {{ $p['name'] }}
                     </a>
@@ -101,9 +109,10 @@
                 <td class="border-b border-gray-100 py-3.5 px-3 text-center">
                   @php
                     $statusStyle = match($p['status']) {
-                      'Aktif'   => 'bg-emerald-100 text-emerald-700',
-                      'Draft'   => 'bg-amber-100 text-amber-700',
-                      default   => 'bg-gray-100 text-grey-deep',
+                      'Aktif'     => 'bg-emerald-100 text-emerald-700',
+                      'Terjadwal' => 'bg-primary-3 text-primary-1',
+                      'Draft'     => 'bg-amber-100 text-amber-700',
+                      default     => 'bg-gray-100 text-grey-deep',
                     };
                   @endphp
                   <span class="inline-flex h-7 items-center justify-center rounded-full px-4 text-xs font-semibold {{ $statusStyle }}">
@@ -115,19 +124,25 @@
                 <td class="border-b border-gray-100 py-3.5 px-3 text-left">
                   <div class="flex items-center justify-start gap-2">
                     @if ($p['status'] === 'Draft')
-                      {{-- Draft: Lihat disabled, Edit ke halaman pembuatan polling berisi draft --}}
+                      {{-- Draft: Lihat disabled, Edit ke form pembuatan/penjadwalan polling --}}
                       <x-action-button type="view" :disabled="true" label="Draft polling belum memiliki hasil untuk dilihat" />
-                      <x-action-button type="edit" :href="route('admin.polling.create', ['id' => $p['id_periode']])" label="Edit Draft Polling" />
-                      <x-action-button type="delete" label="Hapus Polling"
+                      <x-action-button type="edit" :href="route('admin.polling.create', ['id' => $p['id_periode']])" label="Edit &amp; Jadwalkan Polling" />
+                      <x-action-button type="delete" label="Hapus Draft Polling"
+                                       @click="openDeleteModal({{ json_encode($p) }})" />
+                    @elseif ($p['status'] === 'Terjadwal')
+                      {{-- Terjadwal: Boleh edit penuh & batalkan jadwal (kembali ke Draft) --}}
+                      <x-action-button type="view" :disabled="true" label="Polling terjadwal belum dimulai" />
+                      <x-action-button type="edit" :href="route('admin.polling.create', ['id' => $p['id_periode']])" label="Edit Polling Terjadwal" />
+                      <x-action-button type="delete" label="Batalkan Jadwal (Kembalikan ke Draft)"
                                        @click="openDeleteModal({{ json_encode($p) }})" />
                     @elseif ($p['status'] === 'Aktif')
-                      {{-- Aktif: Lihat -> ke halaman Polling Aktif (dengan sidebar) --}}
+                      {{-- Aktif: Lihat ke halaman Polling Aktif, Edit hanya untuk perpanjang tanggal selesai, Hapus = Akhiri Sekarang --}}
                       <x-action-button type="view" :href="route('admin.polling.aktif')" label="Lihat Halaman Polling Aktif" />
-                      <x-action-button type="edit" :disabled="true" label="Tidak dapat mengedit polling yang sedang aktif" />
-                      <x-action-button type="delete" label="Hentikan / Akhiri Polling"
+                      <x-action-button type="edit" :href="route('admin.polling.create', ['id' => $p['id_periode']])" label="Perpanjang Batas Waktu Polling" />
+                      <x-action-button type="delete" label="Akhiri Polling Sekarang"
                                        @click="openDeleteModal({{ json_encode($p) }})" />
                     @else
-                      {{-- Selesai: Lihat -> ke halaman Detail Arsip (tanpa sidebar) --}}
+                      {{-- Selesai: Lihat detail analitik, Edit disabled, Hapus permanen tetap tersedia --}}
                       <x-action-button type="view" :href="route('admin.polling.detail', ['id' => $p['id_periode']])" label="Lihat Rincian & Analitik Voting" />
                       <x-action-button type="edit" :disabled="true" label="Polling yang telah selesai tidak dapat diedit" />
                       <x-action-button type="delete" label="Hapus Polling"
@@ -307,7 +322,7 @@
                 <td class="border-b border-gray-100 py-3.5 px-3 text-center">
                   <button type="button"
                           @click.stop="openResultModal(h)"
-                          class="inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-primary-1 px-3.5 py-1.5 text-xs font-semibold text-white shadow-menu hover:bg-primary-4 transition-all cursor-pointer">
+                          class="inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-primary-1 px-3.5 py-1.5 text-xs font-semibold text-white shadow-modal hover:bg-primary-4 transition-all cursor-pointer">
                     Hasil Polling
                   </button>
                 </td>
@@ -359,7 +374,7 @@
       <div x-show="editMode" x-cloak class="mt-5 space-y-2 border-t border-gray-100 pt-4">
         <p class="text-xs leading-snug text-grey-deep">Centang baris yang ingin dijadikan publik.</p>
         <button type="button" x-on:click="save()" :disabled="savingAccess"
-                class="w-full rounded-xl bg-primary-1 py-2 text-xs font-semibold text-white shadow-menu hover:bg-primary-4 disabled:opacity-50 transition-all cursor-pointer">
+                class="w-full rounded-xl bg-primary-1 py-2 text-xs font-semibold text-white shadow-modal hover:bg-primary-4 disabled:opacity-50 transition-all cursor-pointer">
           <span x-text="savingAccess ? 'Menyimpan...' : 'Simpan'"></span>
         </button>
         <button type="button" x-on:click="cancel()"
@@ -390,8 +405,33 @@
         </button>
         <button type="button"
                 @click="confirmDelete()"
-                class="flex-1 rounded-xl bg-danger py-2 text-xs font-semibold text-white shadow-menu hover:bg-red-700 transition-all">
+                class="flex-1 rounded-xl bg-danger py-2 text-xs font-semibold text-white shadow-modal hover:bg-red-700 transition-all">
           Ya, Hentikan
+        </button>
+      </div>
+    </div>
+  </x-modal>
+
+  {{-- 1b. Konfirmasi Batalkan Jadwal: Polling Terjadwal (Kembali ke Draft) --}}
+  <x-modal show="modalMode === 'cancel_schedule'" close="modalMode = null" maxWidth="sm">
+    <div class="p-6 text-center">
+      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600 mb-4">
+        <x-solar-calendar-linear class="h-6 w-6" />
+      </div>
+      <h3 class="text-base font-bold text-black">Batalkan Jadwal Polling?</h3>
+      <p class="mt-2 text-xs text-grey-deep leading-relaxed">
+        Polling yang masih <strong>Terjadwal</strong> akan dikembalikan ke status <strong>Draft</strong> sehingga tanggal yang dipilih sebelumnya kembali bebas untuk polling lain.
+      </p>
+      <div class="mt-6 flex items-center gap-3">
+        <button type="button"
+                @click="modalMode = null"
+                class="flex-1 rounded-xl border border-grey-1 bg-white py-2 text-xs font-semibold text-grey-deep shadow-xs hover:bg-gray-50 transition-all">
+          Batal
+        </button>
+        <button type="button"
+                @click="confirmCancelSchedule()"
+                class="flex-1 rounded-xl bg-primary-1 py-2 text-xs font-semibold text-white shadow-modal hover:bg-primary-4 transition-all">
+          Ya, Batalkan Jadwal
         </button>
       </div>
     </div>
@@ -415,15 +455,18 @@
         </button>
         <button type="button"
                 @click="confirmDelete()"
-                class="flex-1 rounded-xl bg-danger py-2 text-xs font-semibold text-white shadow-menu hover:bg-red-700 transition-all">
+                class="flex-1 rounded-xl bg-danger py-2 text-xs font-semibold text-white shadow-modal hover:bg-red-700 transition-all">
           Ya, Hapus
         </button>
       </div>
     </div>
   </x-modal>
 
-  {{-- Hidden forms untuk Publish & Delete Polling --}}
+  {{-- Hidden forms untuk Publish, Cancel Schedule & Delete Polling --}}
   <form x-ref="publishForm" method="POST" action="" class="hidden">
+    @csrf
+  </form>
+  <form x-ref="cancelScheduleForm" method="POST" action="" class="hidden">
     @csrf
   </form>
   <form x-ref="deleteForm" method="POST" action="" class="hidden">

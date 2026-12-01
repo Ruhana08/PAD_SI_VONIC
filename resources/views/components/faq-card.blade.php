@@ -25,8 +25,7 @@
      - Background biru solid (#196BEF)
      - Padding lebih leluasa
 --}}
-<div {{ $attributes->merge(['class' => 'flex w-full lg:w-[540px] min-h-[420px] flex-col justify-between rounded-[24px] bg-primary-1 p-6 text-white shadow-type-1']) }}
-     style="background-color: #196BEF;"
+<div {{ $attributes->merge(['class' => 'card-hero flex w-full lg:w-[540px] min-h-[420px] flex-col justify-between p-6']) }}
      x-data="{ activeAccordion: null }">
 
   <div class="flex flex-1 flex-col justify-between w-full space-y-2">

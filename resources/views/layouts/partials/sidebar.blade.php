@@ -34,12 +34,12 @@
   $activeSubmenu = collect($pollingMenu)->first(fn ($m) => request()->routeIs($m['route']))['tag'] ?? null;
 
   // Class card menu Figma: bayangan presisi drop-shadow 4px/9px dan radius 8px (rounded-sm)
-  $btnBase   = 'flex h-12 w-full items-center rounded-sm text-sm font-medium transition-colors duration-150 shadow-menu shrink-0';
+  $btnBase   = 'flex h-12 w-full items-center rounded-sm text-sm font-medium transition-colors duration-150 shadow-modal shrink-0';
   $btnIdle   = 'bg-white text-black hover:bg-primary-3/60 hover:text-primary-1 group';
   $btnActive = 'bg-primary-1 text-white font-bold shadow-primary-glow';
 
   // Class submenu
-  $subBase   = 'flex h-11 w-full items-center rounded-sm px-3 text-xs font-medium transition-colors duration-150 shadow-menu';
+  $subBase   = 'flex h-11 w-full items-center rounded-sm px-3 text-xs font-medium transition-colors duration-150 shadow-modal';
   $subIdle   = 'bg-white text-black hover:bg-primary-3 hover:text-primary-1';
   $subActive = 'bg-primary-1 text-white font-semibold';
 @endphp
