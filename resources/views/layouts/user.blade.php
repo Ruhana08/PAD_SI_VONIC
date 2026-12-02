@@ -106,11 +106,13 @@
         <!-- Nav Compact Mobile (< md): Icon-only pills -->
         <nav class="flex md:hidden items-center gap-1.5">
           <a href="{{ route('home') }}" aria-label="Beranda"
-             class="btn-secondary h-10 w-10 px-0 {{ request()->routeIs('home') ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : '' }}">
+             class="btn-secondary h-10 w-10 px-0"
+             :class="currentPath === '/home' ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : ''">
             <x-solar-home-2-linear class="h-4 w-4" />
           </a>
           <a href="{{ route('riwayat') }}" aria-label="Riwayat Pemilihan"
-             class="btn-secondary h-10 w-10 px-0 {{ request()->routeIs('riwayat') ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : '' }}">
+             class="btn-secondary h-10 w-10 px-0"
+             :class="currentPath.startsWith('/riwayat') ? '!border-primary-1 !text-primary-1 !bg-primary-3/20' : ''">
             <x-solar-folder-with-files-linear class="h-4 w-4" />
           </a>
         </nav>
