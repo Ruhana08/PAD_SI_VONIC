@@ -150,18 +150,22 @@
 </aside>
 
 <!-- Sidebar Mobile Drawer (< lg) -->
-<div x-show="sidebarOpen" x-cloak class="fixed inset-0 z-40 lg:hidden">
-  <div x-show="sidebarOpen"
+<div x-data="{ open: false }"
+     @vonic-toggle-sidebar.window="open = !open"
+     @turbo:before-visit.window="open = false"
+     @keydown.escape.window="open = false"
+     class="lg:hidden">
+  <div x-show="open" x-cloak
        x-transition:enter="transition-opacity ease-out duration-200"
        x-transition:enter-start="opacity-0"
        x-transition:enter-end="opacity-100"
        x-transition:leave="transition-opacity ease-in duration-150"
        x-transition:leave-start="opacity-100"
        x-transition:leave-end="opacity-0"
-       @click="sidebarOpen = false"
-       class="fixed inset-0 bg-black/35 backdrop-blur-xs"></div>
+       @click="open = false"
+       class="fixed inset-0 z-40 bg-black/35 backdrop-blur-xs"></div>
 
-  <aside x-show="sidebarOpen"
+  <aside x-show="open" x-cloak
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="-translate-x-full"
          x-transition:enter-end="translate-x-0"
@@ -175,20 +179,20 @@
         <img src="{{ asset('images/logo-vonic-b.webp') }}" alt="Vonic" class="h-7 w-auto" onerror="this.style.display='none'">
         <span class="font-sans text-lg font-bold text-primary-1">Admin Area</span>
       </div>
-      <button type="button" @click="sidebarOpen = false" aria-label="Tutup Menu" class="rounded-lg p-1.5 text-grey-2 hover:bg-gray-100 hover:text-black cursor-pointer">
+      <button type="button" @click="open = false" aria-label="Tutup Menu" class="rounded-lg p-1.5 text-grey-2 hover:bg-gray-100 hover:text-black cursor-pointer">
         <x-solar-close-circle-linear class="h-5 w-5" />
       </button>
     </div>
 
     <nav class="flex flex-col gap-3">
-      <a href="{{ route('admin.polling.create') }}" data-turbo="false" @click="sidebarOpen = false"
+      <a href="{{ route('admin.polling.create') }}" data-turbo="false" @click="open = false"
          class="flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-gradient-to-r from-primary-1 to-secondary-1 text-sm font-semibold text-white shadow-primary-glow transition-all duration-200 hover:opacity-90 shrink-0">
         <x-solar-add-circle-linear class="h-5 w-5" />
         <span>Tambah Polling</span>
       </a>
 
       @foreach ($links as $link)
-        <a href="{{ route($link['route']) }}" @click="sidebarOpen = false"
+        <a href="{{ route($link['route']) }}" @click="open = false"
            class="{{ $btnBase }} {{ $link['active'] ? $btnActive : $btnIdle }} justify-start px-3.5">
           <x-dynamic-component :component="$link['icon']"
             class="h-5 w-5 shrink-0 {{ $link['active'] ? 'text-white' : 'text-gray-700' }}" />
@@ -215,7 +219,7 @@
 
         <div x-show="openSub" x-cloak class="mt-2.5 flex flex-col gap-2 pl-2">
           @foreach ($pollingMenu as $sub)
-            <a href="{{ route($sub['route']) }}" @click="sidebarOpen = false"
+            <a href="{{ route($sub['route']) }}" @click="open = false"
                class="{{ $subBase }} {{ request()->routeIs($sub['route']) ? $subActive : $subIdle }}">
               <span class="truncate">{{ $sub['label'] }}</span>
             </a>

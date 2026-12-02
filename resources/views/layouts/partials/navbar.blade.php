@@ -41,7 +41,7 @@
   <!-- Kiri: Hamburger Mobile + Logo UGM, Divider Biru, Logo Vonic, dan Judul Admin Area -->
   <div class="flex items-center gap-2.5 sm:gap-4">
     <button type="button"
-            @click="sidebarOpen = !sidebarOpen"
+            @click="window.dispatchEvent(new CustomEvent('vonic-toggle-sidebar'))"
             aria-label="Buka Menu"
             class="btn-secondary flex h-10 w-10 items-center justify-center lg:hidden">
       <x-solar-hamburger-menu-linear class="h-5 w-5" />
@@ -143,7 +143,7 @@
            x-transition:leave="transition ease-in duration-100"
            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
            x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
-           class="absolute right-0 top-full z-50 mt-2 w-[calc(100vw-2rem)] sm:w-88 rounded-2xl border border-grey-1 bg-white p-4 shadow-xl">
+           class="fixed left-4 right-4 top-[88px] z-50 w-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-88 rounded-2xl border border-grey-1 bg-white p-4 shadow-xl">
 
         <!-- Header Panel Notifikasi -->
         <div class="flex items-center justify-between pb-3 border-b border-grey-1">
@@ -193,10 +193,11 @@
       </div>
     </div>
 
-    <!-- Dropdown Profil (Identik User â€” hover trigger) -->
+    <!-- Dropdown Profil (Identik User — hover & tap friendly) -->
     <div x-data="{ open: false }"
          @mouseenter="open = true"
          @mouseleave="open = false"
+         @click.outside="open = false"
          @keydown.escape.window="open = false"
          class="relative">
 

@@ -75,28 +75,24 @@
             </p>
           </div>
         @else
-          {{-- 3 Box: Partisipasi, Suara Masuk, Belum Memilih --}}
+          {{-- 3 Box: Partisipasi, Suara Masuk, Belum Memilih (Seragam dengan Dashboard) --}}
           <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {{-- 1. Partisipasi --}}
-            <x-card variant="stat" class="p-5">
-              <p class="text-xs font-semibold text-black">Partisipasi</p>
-              <p class="mt-2 text-3xl font-bold text-primary-1">{{ $totalVote['percent'] }}%</p>
-              <p class="mt-2 text-xs text-grey-2">{{ $totalVote['received'] }} suara diterima</p>
-            </x-card>
-
-            {{-- 2. Suara Masuk --}}
-            <x-card variant="stat" class="p-5">
-              <p class="text-xs font-semibold text-black">Suara Masuk</p>
-              <p class="mt-2 text-3xl font-bold text-primary-1">{{ $totalVote['received'] }}</p>
-              <p class="mt-2 text-xs text-grey-2">Dari {{ $totalVote['received'] + $totalVote['pending'] }} peserta</p>
-            </x-card>
-
-            {{-- 3. Belum Memilih --}}
-            <x-card variant="stat" class="p-5">
-              <p class="text-xs font-semibold text-black">Belum Memilih</p>
-              <p class="mt-2 text-3xl font-bold text-danger">{{ $totalVote['pending'] }}</p>
-              <p class="mt-2 text-xs text-grey-2">{{ round(($totalVote['pending'] / max(1, $totalVote['received'] + $totalVote['pending'])) * 100) }}% peserta belum memilih</p>
-            </x-card>
+            <x-stat-card
+              label="Partisipasi"
+              :value="$totalVote['percent'] . '%'"
+              :sub="$totalVote['received'] . ' suara diterima'"
+            />
+            <x-stat-card
+              label="Suara Masuk"
+              :value="$totalVote['received']"
+              :sub="'Dari ' . ($totalVote['received'] + $totalVote['pending']) . ' peserta'"
+            />
+            <x-stat-card
+              label="Belum Memilih"
+              :value="$totalVote['pending']"
+              :sub="round(($totalVote['pending'] / max(1, $totalVote['received'] + $totalVote['pending'])) * 100) . '% peserta belum memilih'"
+              variant="danger"
+            />
           </div>
         @endif
       </x-card>
@@ -180,16 +176,15 @@
       </div>
     @else
       <div class="mt-4 overflow-x-auto">
-        <table class="w-full min-w-[850px] border-separate border-spacing-0 text-xs">
-          {{-- Header Kolom Ringan (Teks Biru) --}}
+        <table class="w-full min-w-[850px]">
           <thead>
-            <tr class="text-xs font-bold text-primary-1 text-center">
-              <th class="py-3 px-4 text-center w-px whitespace-nowrap">No.</th>
-              <th class="py-3 px-4 text-center min-w-[240px]">Pilihan</th>
-              <th class="py-3 px-4 text-center w-px whitespace-nowrap">Dosen</th>
-              <th class="py-3 px-4 text-center w-px whitespace-nowrap">Tendik</th>
-              <th class="py-3 px-4 text-center w-px whitespace-nowrap">Total suara</th>
-              <th class="py-3 px-4 text-center min-w-[160px]">Proporsi</th>
+            <tr>
+              <th class="rounded-l-sm w-px whitespace-nowrap">NO.</th>
+              <th class="min-w-[240px]">PILIHAN</th>
+              <th class="w-px whitespace-nowrap">DOSEN</th>
+              <th class="w-px whitespace-nowrap">TENDIK</th>
+              <th class="w-px whitespace-nowrap">TOTAL SUARA</th>
+              <th class="rounded-r-sm min-w-[160px]">PROPORSI</th>
             </tr>
           </thead>
 
@@ -198,10 +193,10 @@
               $totalOpts = $cat['options']->count();
             @endphp
             <tbody x-show="selectedKategori === 'semua' || selectedKategori === '{{ $key }}'" x-cloak>
-              {{-- Banner Pembatas Kategori (Sub-judul Kategori: Bebas Hover) --}}
+              {{-- Banner Pembatas Kategori (Bebas Hover) --}}
               <tr class="no-hover">
-                <td colspan="6" class="pt-3 pb-1 !bg-transparent">
-                  <div class="flex items-center justify-between rounded-xl bg-[#EAF2FF] px-4 py-2.5">
+                <td colspan="6" class="pt-3 pb-1">
+                  <div class="flex items-center justify-between rounded-xl bg-primary-3 px-4 py-2.5">
                     <span class="text-xs font-bold text-black">{{ $cat['label'] }}</span>
                     
                     {{-- Jika opsi lebih dari 5: Ada tombol toggle Lihat Semua / Tutup --}}
@@ -223,21 +218,23 @@
               {{-- Baris Pilihan: Default maks 5 baris, atau tampilkan semua bila expanded --}}
               @foreach ($cat['options'] as $idx => $opt)
                 @php $isTopRank = ((int) ($opt['rank'] ?? 0)) === 1 && ($opt['total'] ?? 0) > 0; @endphp
-                <tr class="border-b border-gray-100 transition-colors duration-150 hover:bg-[#F3F7FF] {{ $isTopRank ? 'bg-[#F9FBFF]' : '' }}"
+                <tr class="bg-white"
                     @if ($idx >= 5)
                       x-show="isExpanded('{{ $key }}')"
                       x-cloak
                     @endif>
-                  <td class="py-3.5 px-4 text-left font-semibold {{ $isTopRank ? 'text-primary-1' : 'text-grey-deep' }}">
-                    {{ str_pad($opt['rank'] ?? $loop->iteration, 2, '0', STR_PAD_LEFT) }}
+                  <td class="border-b border-gray-100 text-center">
+                    <span class="cell-number inline-flex h-7 w-7 items-center justify-center rounded-xl border border-grey-1 bg-white shadow-xs">
+                      {{ str_pad($opt['rank'] ?? $loop->iteration, 2, '0', STR_PAD_LEFT) }}
+                    </span>
                   </td>
-                  <td class="py-3.5 px-4 text-left font-semibold text-black">
+                  <td class="cell-primary border-b border-gray-100 text-left">
                     <span>{{ $opt['name'] }}</span>
                   </td>
-                  <td class="py-3.5 px-4 text-left font-medium text-black">{{ $opt['dosen_pct'] }}%</td>
-                  <td class="py-3.5 px-4 text-left font-medium text-black">{{ $opt['tendik_pct'] }}%</td>
-                  <td class="py-3.5 px-4 text-left font-bold text-black">{{ $opt['total'] }} suara</td>
-                  <td class="py-3.5 px-4 text-left font-bold text-primary-1">{{ $opt['proporsi'] }}%</td>
+                  <td class="cell-secondary border-b border-gray-100 text-center">{{ $opt['dosen_pct'] }}%</td>
+                  <td class="cell-secondary border-b border-gray-100 text-center">{{ $opt['tendik_pct'] }}%</td>
+                  <td class="cell-primary border-b border-gray-100 text-center">{{ $opt['total'] }} suara</td>
+                  <td class="border-b border-gray-100 text-center font-bold text-primary-1">{{ $opt['proporsi'] }}%</td>
                 </tr>
               @endforeach
             </tbody>
