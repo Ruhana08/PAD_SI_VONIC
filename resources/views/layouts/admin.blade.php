@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="overflow-x-hidden">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,7 +18,7 @@
   <script src="{{ asset('vendor/flatpickr.min.js') }}" defer></script>
 </head>
 
-<body x-data="{ sidebarOpen: false }" @keydown.escape.window="sidebarOpen = false" class="flex min-h-screen flex-col overflow-x-hidden bg-[#FAFAFA] font-sans text-black antialiased">
+<body class="flex min-h-screen flex-col overflow-x-hidden bg-[#FAFAFA] font-sans text-black antialiased">
 
   <x-flash-message />
 
@@ -30,7 +30,7 @@
     Padding atas = jarak atas navbar (16px) + tinggi navbar (80px) + gap ke konten (32px) = 128px
     Padding bawah = ruang napas konten sebelum footer = 48px
   -->
-  <main class="ml-0 lg:ml-[240px] min-w-0 flex-1 px-4 lg:pl-0 lg:pr-4 pb-[48px] pt-[112px]">
+  <main class="ml-0 lg:ml-[240px] w-full lg:w-auto min-w-0 flex-1 overflow-x-hidden px-4 lg:pl-0 lg:pr-4 pb-[48px] pt-[104px] sm:pt-[112px]">
     @yield('content')
   </main>
 

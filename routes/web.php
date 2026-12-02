@@ -27,8 +27,10 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 // Logout bersama (mengarah ke login user atau admin sesuai role)
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Alias /login -> /admin/login untuk admin
-Route::redirect('/login', '/admin/login')->name('login.page');
+// /login diarahkan ke Login User (Sivitas DTEDI) agar /admin/login tetap tersembunyi
+Route::get('/login', function () {
+    return view('auth.user-login');
+})->name('login.page');
 Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 
 // Lupa & Reset Kata Sandi Admin

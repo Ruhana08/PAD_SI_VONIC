@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="overflow-x-hidden">
 
 <head>
     <meta charset="UTF-8">
@@ -20,7 +20,7 @@
     <script src="{{ asset('vendor/alpine.min.js') }}" defer></script>
 </head>
 
-<body class="flex min-h-screen flex-col bg-gray-50 font-sans text-black antialiased">
+<body class="flex min-h-screen flex-col overflow-x-hidden bg-gray-50 font-sans text-black antialiased">
 
     <x-flash-message />
 
@@ -201,7 +201,7 @@
                x-transition:leave="transition ease-in duration-100"
                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                x-transition:leave-end="opacity-0 -translate-y-1 scale-95"
-               class="absolute right-0 top-full z-50 mt-2 w-[calc(100vw-2rem)] sm:w-88 rounded-2xl border border-grey-1 bg-white p-4 shadow-xl">
+               class="fixed left-4 right-4 top-[88px] z-50 w-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-88 rounded-2xl border border-grey-1 bg-white p-4 shadow-xl">
 
             <!-- Header Notifikasi -->
             <div class="flex items-center justify-between pb-3 border-b border-grey-1">
@@ -251,10 +251,11 @@
           </div>
         </div>
 
-        <!-- Dropdown Profil (Identik Admin â€” hover trigger) -->
+        <!-- Dropdown Profil (Identik Admin — hover & tap friendly) -->
         <div x-data="{ open: false }"
              @mouseenter="open = true"
              @mouseleave="open = false"
+             @click.outside="open = false"
              @keydown.escape.window="open = false"
              class="relative">
 
