@@ -49,7 +49,7 @@ Route::get('/home', function () {
     $pollingAktif = $semua->first(fn ($p) => $p->status === 'aktif' && $p->isStarted() && !$p->hasEnded());
     if (! $pollingAktif) {
         $pollingAktif = $semua->filter(function ($p) {
-            if ($p->status !== 'selesai') return false;
+            if ($p->status !== 'selesai' || ! (bool) ($p->is_public ?? true)) return false;
             $cfg = is_array($p->config) ? $p->config : [];
             if (empty($cfg['announced_winners']) || empty($cfg['announced_at']) || !empty($cfg['force_finished'])) {
                 return false;
@@ -93,11 +93,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/polling/aktif', [PollingAktifController::class, 'index'])->name('polling.aktif');
         Route::get('/polling/status-check', function () {
-            $active = \App\Models\PeriodePolling::where('status', 'aktif')->first(['id_periode', 'nama_periode']);
+            $active = \App\Models\PeriodePolling::getAktifUntukAdmin();
             $latestSelesai = \App\Models\PeriodePolling::where('status', 'selesai')->orderByDesc('id_periode')->first(['id_periode', 'status']);
+            $activeVotes = $active ? $active->partisipasi()->count() : 0;
             return response()->json([
                 'active_id'      => $active?->id_periode,
                 'active_title'   => $active?->nama_periode,
+                'active_votes'   => $activeVotes,
                 'latest_selesai' => $latestSelesai?->id_periode,
             ]);
         })->name('polling.status-check');

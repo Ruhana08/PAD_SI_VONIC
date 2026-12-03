@@ -10,10 +10,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $periodeAktif = PeriodePolling::with(['paketWisata', 'desainKaos', 'partisipasi.user'])
-            ->where('status', 'aktif')
-            ->orderByDesc('id_periode')
-            ->first();
+        $periodeAktif = PeriodePolling::getAktifUntukAdmin(['paketWisata', 'desainKaos', 'partisipasi.user']);
 
         if (! $periodeAktif) {
             return view('admin.dashboard', [

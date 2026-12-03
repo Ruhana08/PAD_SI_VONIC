@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicFotoUrl;
 use Illuminate\Database\Eloquent\Model;
 
 class PaketWisata extends Model
 {
+    use HasPublicFotoUrl;
     protected $table = 'paket_wisata';
 
     protected $primaryKey = 'id_paket';
@@ -29,17 +31,6 @@ class PaketWisata extends Model
     protected $appends = [
         'foto_url',
     ];
-
-    public function getFotoUrlAttribute()
-    {
-        if (!$this->foto) {
-            return null;
-        }
-        if (str_starts_with($this->foto, 'http://') || str_starts_with($this->foto, 'https://') || str_starts_with($this->foto, '/')) {
-            return $this->foto;
-        }
-        return url('storage/' . $this->foto);
-    }
 
     public function periodePolling()
     {

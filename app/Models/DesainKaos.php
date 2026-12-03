@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicFotoUrl;
 use Illuminate\Database\Eloquent\Model;
 
 class DesainKaos extends Model
 {
+    use HasPublicFotoUrl;
     protected $table = 'desain_kaos';
 
     protected $primaryKey = 'id_kaos';
@@ -20,17 +22,6 @@ class DesainKaos extends Model
     protected $appends = [
         'foto_url',
     ];
-
-    public function getFotoUrlAttribute()
-    {
-        if (!$this->foto) {
-            return null;
-        }
-        if (str_starts_with($this->foto, 'http://') || str_starts_with($this->foto, 'https://') || str_starts_with($this->foto, '/')) {
-            return $this->foto;
-        }
-        return url('storage/' . $this->foto);
-    }
 
     public function periodePolling()
     {

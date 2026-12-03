@@ -81,8 +81,8 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 || kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0]
                 || null;
 
-            const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
-            const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
+            const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url).filter(Boolean) : [];
+            const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url).filter(Boolean) : [];
             const benefitList = wisataUtama && wisataUtama.benefit
                 ? String(wisataUtama.benefit).split(',').map(b => b.trim()).filter(Boolean)
                 : [];
@@ -103,15 +103,15 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 participants: votes.length,
                 peserta_type: pesertaLabel,
                 kaos: {
-                    title: kaosUtama ? (kaosUtama.nama_desain || kaosUtama.nama_kaos || 'â€”') : 'â€”',
-                    image: kaosUtama ? (kaosUtama.foto_url || kaosUtama.foto_kaos || '') : '',
+                    title: kaosUtama ? (kaosUtama.nama_desain || kaosUtama.nama_kaos || '—') : '—',
+                    image: kaosUtama ? (kaosUtama.foto_url || '') : '',
                     gallery: kaosGaleri
                 },
                 wisata: {
-                    title: wisataUtama ? wisataUtama.nama_destinasi : 'â€”',
-                    kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : 'â€”',
-                    provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : 'â€”',
-                    image: wisataUtama ? (wisataUtama.foto_url || wisataUtama.foto_destinasi || '') : '',
+                    title: wisataUtama ? wisataUtama.nama_destinasi : '—',
+                    kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : '—',
+                    provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : '—',
+                    image: wisataUtama ? (wisataUtama.foto_url || '') : '',
                     gallery: wisataGaleri,
                     lokasi: wisataUtama && wisataUtama.lokasi ? wisataUtama.lokasi : 'â€”',
                     jarak: jarakFormatted,
@@ -146,7 +146,7 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                     const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
                     const nowMs = Date.now();
                     displayPoll = semua
-                        .filter(p => p.status === 'selesai' && p.config?.announced_winners && p.config?.announced_at && !p.config?.force_finished)
+                        .filter(p => p.status === 'selesai' && Boolean(p.is_public ?? true) && p.config?.announced_winners && p.config?.announced_at && !p.config?.force_finished)
                         .filter(p => {
                             const annMs = new Date(String(p.config.announced_at).replace(' ', 'T') + '+07:00').getTime();
                             return !isNaN(annMs) && nowMs < (annMs + sevenDaysMs);
@@ -161,6 +161,20 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                     this.countdown = displayPoll ? 'Selesai' : '--:--:--';
                 }
                 this.riwayatList = semua.filter(p => p.status === 'selesai' && Boolean(p.is_public ?? true)).slice(0, 3);
+
+                const token = localStorage.getItem('vonic_token');
+                if (token && displayPoll) {
+                    const riwRes = await fetch('/api/riwayat-voting', {
+                        headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + token }
+                    });
+                    if (riwRes.ok) {
+                        const riwJson = await riwRes.json();
+                        const riwayat = riwJson.data ?? [];
+                        this.sudahVote = riwayat.some(r => String(r.id_periode) === String(displayPoll.id_periode));
+                    }
+                } else if (!displayPoll) {
+                    this.sudahVote = false;
+                }
             } catch (e) {}
         },
 
@@ -169,11 +183,6 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
             if (this.pollingAktif && this.pollingAktif.status === 'aktif' && this.pollingAktif.tanggal_selesai) {
                 this.startCountdown(this.pollingAktif.tanggal_selesai, this.pollingAktif.config?.end_time);
             }
-
-            const token = localStorage.getItem('vonic_token');
-            const headers = token
-                ? { 'Accept': 'application/json', 'Authorization': 'Bearer ' + token }
-                : { 'Accept': 'application/json' };
 
             await this.syncPollingState();
 
@@ -184,17 +193,6 @@ function berandaApp(initialPollingAktif, initialRiwayatList) {
                 if (!document.hidden) this.syncPollingState();
             });
 
-            // Cek apakah sudah vote (hanya kalau ada token)
-            if (token && this.pollingAktif) {
-                try {
-                    const riwRes = await fetch('/api/riwayat-voting', { headers });
-                    if (riwRes.ok) {
-                        const riwJson = await riwRes.json();
-                        const riwayat = riwJson.data ?? [];
-                        this.sudahVote = riwayat.some(r => String(r.id_periode) === String(this.pollingAktif.id_periode));
-                    }
-                } catch(e) {}
-            }
             this.loading = false;
             this.loadingRiwayat = false;
         },

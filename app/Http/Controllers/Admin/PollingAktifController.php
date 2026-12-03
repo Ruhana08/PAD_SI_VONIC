@@ -76,11 +76,16 @@ class PollingAktifController extends Controller
 
     public function index(Request $request)
     {
-        // Cari polling yang sedang berstatus 'aktif' dari database nyata
-        $periodeAktif = PeriodePolling::with(['paketWisata', 'desainKaos', 'partisipasi.user', 'partisipasi.paketWisata', 'partisipasi.desainKaos', 'partisipasi.ukuranKaos', 'partisipasi.detailUkuran.ukuranKaos'])
-            ->where('status', 'aktif')
-            ->orderByDesc('id_periode')
-            ->first();
+        // Cari polling yang sedang aktif berjalan (bukan yang masih Terjadwal)
+        $periodeAktif = PeriodePolling::getAktifUntukAdmin([
+            'paketWisata',
+            'desainKaos',
+            'partisipasi.user',
+            'partisipasi.paketWisata',
+            'partisipasi.desainKaos',
+            'partisipasi.ukuranKaos',
+            'partisipasi.detailUkuran.ukuranKaos',
+        ]);
 
         // Jika tidak ada polling aktif di database
         if (! $periodeAktif) {
@@ -322,7 +327,14 @@ class PollingAktifController extends Controller
         if ($id) {
             $periode = $query->find($id);
         } else {
-            $periode = $query->where('status', 'aktif')->first() ?? $query->first();
+            $periode = PeriodePolling::getAktifUntukAdmin([
+                'paketWisata',
+                'desainKaos',
+                'partisipasi.user',
+                'partisipasi.paketWisata',
+                'partisipasi.desainKaos',
+                'partisipasi.ukuranKaos',
+            ]) ?? $query->orderByDesc('id_periode')->first();
         }
 
         // Jika tidak ada data di DB, gunakan fallback tampilan dummy
@@ -553,7 +565,12 @@ class PollingAktifController extends Controller
 
         try {
             $periodeAnnounced = \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
-                $periodeAktif = PeriodePolling::where('status', 'aktif')->lockForUpdate()->first();
+                $candidates = PeriodePolling::where('status', 'aktif')
+                    ->orderByDesc('id_periode')
+                    ->lockForUpdate()
+                    ->get();
+                $periodeAktif = $candidates->first(fn ($p) => $p->isStarted() && ! $p->hasEnded())
+                    ?? $candidates->first(fn ($p) => $p->isStarted());
                 if (! $periodeAktif) {
                     return null;
                 }
@@ -701,10 +718,11 @@ class PollingAktifController extends Controller
 
     public function exportKaos(Request $request)
     {
-        $periodeAktif = PeriodePolling::with(['partisipasi.user', 'partisipasi.ukuranKaos', 'partisipasi.detailUkuran.ukuranKaos'])
-            ->where('status', 'aktif')
-            ->orderByDesc('id_periode')
-            ->first();
+        $periodeAktif = PeriodePolling::getAktifUntukAdmin([
+            'partisipasi.user',
+            'partisipasi.ukuranKaos',
+            'partisipasi.detailUkuran.ukuranKaos',
+        ]);
 
         if (! $periodeAktif) {
             return back()->with('error', 'Belum ada polling aktif untuk diunduh datanya.');

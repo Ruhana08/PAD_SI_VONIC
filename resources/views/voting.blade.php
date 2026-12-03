@@ -979,7 +979,16 @@ function votingApp() {
                     const listRes = await fetch('/api/polling', { headers: authHeaders });
                     if (!listRes.ok) throw { status: listRes.status };
                     const listJson = await listRes.json();
-                    const aktif = (listJson.data ?? []).find(p => p.status === 'aktif');
+                    const aktif = (listJson.data ?? []).find(p => {
+                        if (p.status !== 'aktif') return false;
+                        const startT = (p.config && p.config.start_time) ? String(p.config.start_time).slice(0, 5) : '00:00';
+                        const startMs = new Date(p.tanggal_mulai + 'T' + startT + ':00+07:00').getTime();
+                        if (!isNaN(startMs) && Date.now() < startMs) return false;
+                        const endT = (p.config && p.config.end_time) ? String(p.config.end_time).slice(0, 5) : '23:59';
+                        const endMs = new Date(p.tanggal_selesai + 'T' + endT + ':59+07:00').getTime();
+                        if (!isNaN(endMs) && Date.now() > endMs) return false;
+                        return true;
+                    });
                     if (!aktif) {
                         this.loadError = 'Saat ini tidak ada periode polling yang sedang aktif.';
                         return;
@@ -1097,8 +1106,8 @@ function votingApp() {
                 // Paket Wisata
                 this.wisataList = (periode.paket_wisata ?? []).map(p => {
                     const defaultImg = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&auto=format&fit=crop&q=80';
-                    const mainPhotos = parseFoto(p.foto_url || p.foto, defaultImg);
-                    const galeriPhotos = Array.isArray(p.galeri) ? p.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
+                    const mainPhotos = parseFoto(p.foto_url, defaultImg);
+                    const galeriPhotos = Array.isArray(p.galeri) ? p.galeri.map(g => g.foto_url).filter(Boolean) : [];
                     const photos = [...new Set([...mainPhotos, ...galeriPhotos])];
                     return {
                         id: p.id_paket,
@@ -1126,8 +1135,8 @@ function votingApp() {
                 // Desain Kaos
                 this.kaosList = (periode.desain_kaos ?? []).map(k => {
                     const defaultImg = 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80';
-                    const mainPhotos = parseFoto(k.foto_url || k.foto, defaultImg);
-                    const galeriPhotos = Array.isArray(k.galeri) ? k.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
+                    const mainPhotos = parseFoto(k.foto_url, defaultImg);
+                    const galeriPhotos = Array.isArray(k.galeri) ? k.galeri.map(g => g.foto_url).filter(Boolean) : [];
                     const photos = [...new Set([...mainPhotos, ...galeriPhotos])];
                     return {
                         id: k.id_kaos,
@@ -1245,6 +1254,7 @@ function votingApp() {
                 // Preview mode: simulasi sukses submit jika belum login
                 alert('Mode Preview: Voting berhasil disimulasikan (User belum login).');
                 this.step = 5;
+                window.dispatchEvent(new CustomEvent('vonic-user-notif-updated'));
                 return;
             }
 
@@ -1284,6 +1294,7 @@ function votingApp() {
                     throw { status: res.status, data: resData };
                 }
                 this.step = 5;
+                window.dispatchEvent(new CustomEvent('vonic-user-notif-updated'));
             } catch(err) {
                 if (err instanceof TypeError) {
                     this.submitError = 'Koneksi terputus. Pastikan perangkat Anda terhubung ke internet lalu coba lagi.';

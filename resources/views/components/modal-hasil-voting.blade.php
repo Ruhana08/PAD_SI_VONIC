@@ -13,6 +13,17 @@
          lightboxOpen: false,
          lightboxImages: [],
          lightboxIndex: 0,
+         fallbackImg(type = 'wisata') {
+           const label = type === 'kaos' ? 'Desain Kaos' : 'Destinasi Wisata';
+           const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='640' height='400' viewBox='0 0 640 400'><rect width='640' height='400' fill='#EFF4FF'/><rect x='250' y='130' width='140' height='100' rx='16' fill='#DCE8FF'/><circle cx='295' cy='168' r='14' fill='#196BEF'/><path d='M266 214l34-34 26 24 18-18 30 28H266z' fill='#196BEF' opacity='0.85'/><text x='320' y='265' text-anchor='middle' font-family='sans-serif' font-size='18' font-weight='600' fill='#196BEF'>${label}</text></svg>`;
+           return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+         },
+         onImgError(event, type = 'wisata') {
+           const el = event?.target;
+           if (!el || el.dataset.fbApplied) return;
+           el.dataset.fbApplied = '1';
+           el.src = this.fallbackImg(type);
+         },
          getUniquePhotos(mainImg, galleryArr) {
            const seen = new Set();
            const out = [];
@@ -130,6 +141,7 @@
             <div class="mt-3 relative h-52 overflow-hidden rounded-xs bg-gray-100 cursor-pointer group"
                  @click="openLightbox(kaosPhotos.length ? kaosPhotos : ['https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80'], 0)">
               <img :src="kaosPhotos[0] || 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80'"
+                   x-on:error="onImgError($event, 'kaos')"
                    class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
               <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100">
                 <span class="rounded-full bg-white/90 p-2 text-black shadow-md">
@@ -144,7 +156,7 @@
                 <template x-for="(thumb, tIdx) in kaosPhotos.slice(1, 4)" :key="tIdx">
                   <div class="relative h-16 overflow-hidden rounded-xs bg-gray-100 cursor-pointer group"
                        @click="openLightbox(kaosPhotos, tIdx + 1)">
-                    <img :src="thumb" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                    <img :src="thumb" x-on:error="onImgError($event, 'kaos')" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                     <template x-if="tIdx === 2 && kaosPhotos.length > 4">
                       <div class="absolute inset-0 flex items-center justify-center bg-black/55 text-[11px] font-bold text-white">
                         <span x-text="'+' + (kaosPhotos.length - 3)"></span>
@@ -188,7 +200,7 @@
                 <div class="grid grid-cols-3 gap-1.5">
                   <div class="col-span-2 relative h-36 overflow-hidden rounded-xs cursor-pointer group"
                        @click="openLightbox(wisataPhotos, 0)">
-                    <img :src="wisataPhotos[0]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                    <img :src="wisataPhotos[0]" x-on:error="onImgError($event, 'wisata')" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                     <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100">
                       <span class="rounded-full bg-white/90 p-2 text-black shadow-md">
                         <x-solar-magnifer-zoom-in-linear class="h-4 w-4" />
@@ -198,12 +210,12 @@
                   <div class="flex flex-col gap-1.5">
                     <div class="relative h-[68px] overflow-hidden rounded-xs cursor-pointer group"
                          @click="openLightbox(wisataPhotos, 1)">
-                      <img :src="wisataPhotos[1]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                      <img :src="wisataPhotos[1]" x-on:error="onImgError($event, 'wisata')" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                     </div>
                     <template x-if="wisataPhotos[2]">
                       <div class="relative h-[68px] overflow-hidden rounded-xs cursor-pointer group"
                            @click="openLightbox(wisataPhotos, 2)">
-                        <img :src="wisataPhotos[2]" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                        <img :src="wisataPhotos[2]" x-on:error="onImgError($event, 'wisata')" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                         <template x-if="wisataPhotos.length > 3">
                           <div class="absolute inset-0 flex items-center justify-center bg-black/55 text-[11px] font-bold text-white">
                             <span x-text="wisataPhotos.length + ' Foto'"></span>
@@ -218,6 +230,7 @@
                 <div class="relative h-40 overflow-hidden rounded-xs cursor-pointer group"
                      @click="openLightbox(wisataPhotos.length ? wisataPhotos : ['https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&auto=format&fit=crop&q=80'], 0)">
                   <img :src="wisataPhotos[0] || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&auto=format&fit=crop&q=80'"
+                       x-on:error="onImgError($event, 'wisata')"
                        class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
                   <div class="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100">
                     <span class="rounded-full bg-white/90 p-2 text-black shadow-md">
@@ -292,6 +305,7 @@
         {{-- Frame Gambar --}}
         <div class="relative w-full h-[75vh] max-h-[560px] flex items-center justify-center overflow-hidden rounded-xl bg-black">
           <img :src="lightboxImages[lightboxIndex]" alt="Preview Foto"
+               x-on:error="onImgError($event, 'wisata')"
                class="max-h-full max-w-full object-contain">
 
           {{-- Geser Kiri --}}

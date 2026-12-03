@@ -204,8 +204,8 @@ function riwayatPageApp() {
                 || kaosList.slice().sort((a, b) => (kaosCounts[b.id_kaos] || 0) - (kaosCounts[a.id_kaos] || 0))[0]
                 || null;
 
-            const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
-            const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url || g.foto).filter(Boolean) : [];
+            const kaosGaleri = kaosUtama && Array.isArray(kaosUtama.galeri) ? kaosUtama.galeri.map(g => g.foto_url).filter(Boolean) : [];
+            const wisataGaleri = wisataUtama && Array.isArray(wisataUtama.galeri) ? wisataUtama.galeri.map(g => g.foto_url).filter(Boolean) : [];
             const benefitList = wisataUtama && wisataUtama.benefit
                 ? String(wisataUtama.benefit).split(',').map(b => b.trim()).filter(Boolean)
                 : [];
@@ -227,14 +227,14 @@ function riwayatPageApp() {
                 peserta_type: pesertaLabel,
                 kaos: {
                     title: kaosUtama ? (kaosUtama.nama_desain || kaosUtama.nama_kaos || '—') : '—',
-                    image: kaosUtama ? (kaosUtama.foto_url || kaosUtama.foto_kaos || '') : '',
+                    image: kaosUtama ? (kaosUtama.foto_url || '') : '',
                     gallery: kaosGaleri
                 },
                 wisata: {
                     title: wisataUtama ? wisataUtama.nama_destinasi : '—',
                     kategori: wisataUtama && wisataUtama.kategori ? wisataUtama.kategori : '—',
                     provinsi: wisataUtama && wisataUtama.provinsi ? wisataUtama.provinsi : '—',
-                    image: wisataUtama ? (wisataUtama.foto_url || wisataUtama.foto_destinasi || '') : '',
+                    image: wisataUtama ? (wisataUtama.foto_url || '') : '',
                     gallery: wisataGaleri,
                     lokasi: wisataUtama && wisataUtama.lokasi ? wisataUtama.lokasi : '—',
                     jarak: jarakFormatted,

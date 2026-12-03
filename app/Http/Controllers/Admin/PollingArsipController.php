@@ -346,7 +346,7 @@ class PollingArsipController extends Controller
     }
 
     /**
-     * Simpan perubahan akses publik/privat riwayat polling
+     * Simpan perubahan akses On/Off riwayat polling
      */
     public function updateAccess(Request $request)
     {
@@ -354,11 +354,38 @@ class PollingArsipController extends Controller
         if (!is_array($publicIds)) {
             $publicIds = [];
         }
+        $publicIds = array_values(array_unique(array_map('intval', $publicIds)));
+
+        $previouslyOnIds = PeriodePolling::where('status', 'selesai')
+            ->where('is_public', true)
+            ->pluck('id_periode')
+            ->map(fn ($id) => (int) $id)
+            ->all();
 
         // Update semua periode_polling berstatus selesai
         PeriodePolling::where('status', 'selesai')->update(['is_public' => 0]);
         if (!empty($publicIds)) {
-            PeriodePolling::whereIn('id_periode', $publicIds)->update(['is_public' => 1]);
+            PeriodePolling::where('status', 'selesai')
+                ->whereIn('id_periode', $publicIds)
+                ->update(['is_public' => 1]);
+        }
+
+        $newlyTurnedOnIds = array_values(array_diff($publicIds, $previouslyOnIds));
+        if (!empty($newlyTurnedOnIds)) {
+            $turnedOnPolls = PeriodePolling::where('status', 'selesai')
+                ->whereIn('id_periode', $newlyTurnedOnIds)
+                ->get();
+            $users = \App\Models\User::where('role', 'user')->get();
+            foreach ($turnedOnPolls as $poll) {
+                foreach ($users as $u) {
+                    \App\Models\Notifikasi::kirim(
+                        $u->id_user,
+                        'Hasil Polling Ditampilkan',
+                        'Hasil polling "' . $poll->nama_periode . '" kini dapat dilihat di Beranda & Riwayat.',
+                        '/riwayat'
+                    );
+                }
+            }
         }
 
         \App\Services\AdminActivityLogger::log(

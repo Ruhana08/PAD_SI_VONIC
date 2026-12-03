@@ -71,9 +71,16 @@
            init() {
              this.fetchNotifications();
              window.addEventListener('vonic-admin-notif-updated', () => this.fetchNotifications());
+             window.addEventListener('turbo:load', () => this.fetchNotifications());
+             document.addEventListener('visibilitychange', () => {
+               if (!document.hidden) this.fetchNotifications();
+             });
+             setInterval(() => {
+               if (!document.hidden) this.fetchNotifications();
+             }, 10000);
            },
            async fetchNotifications() {
-             this.loadingNotif = true;
+             if (this.notifications.length === 0) this.loadingNotif = true;
              try {
                const res = await fetch('{{ route('admin.notifikasi.data') }}?limit=5', {
                  headers: { 'Accept': 'application/json' },
@@ -105,6 +112,10 @@
                  },
                  credentials: 'same-origin'
                }).catch(() => {});
+             }
+             if (notif.link) {
+               this.openNotif = false;
+               window.location.href = notif.link;
              }
            },
            async markAllAsRead() {

@@ -37,10 +37,17 @@
   @include('layouts.partials.footer')
 
   @if (request()->routeIs('admin.dashboard', 'admin.polling.aktif', 'admin.polling.arsip'))
+    @php
+      $initialActivePoll = \App\Models\PeriodePolling::getAktifUntukAdmin();
+      $initialActiveVotes = $initialActivePoll ? $initialActivePoll->partisipasi()->count() : 0;
+      $initialLatestSelesaiId = \App\Models\PeriodePolling::where('status', 'selesai')->orderByDesc('id_periode')->value('id_periode');
+    @endphp
     <script>
       (function () {
-        let lastActiveId = @json(\App\Models\PeriodePolling::where('status', 'aktif')->value('id_periode'));
-        let lastSelesaiId = @json(\App\Models\PeriodePolling::where('status', 'selesai')->orderByDesc('id_periode')->value('id_periode'));
+        let lastActiveId = @json($initialActivePoll?->id_periode);
+        let lastActiveVotes = @json($initialActiveVotes);
+        let lastSelesaiId = @json($initialLatestSelesaiId);
+        const isDashboardOrAktif = @json(request()->routeIs('admin.dashboard', 'admin.polling.aktif'));
         const checkStatus = async () => {
           if (document.hidden) return;
           try {
@@ -50,8 +57,18 @@
             });
             if (!res.ok) return;
             const d = await res.json();
-            if ((d.active_id ?? null) !== (lastActiveId ?? null) || (d.latest_selesai ?? null) !== (lastSelesaiId ?? null)) {
-              window.location.reload();
+            const statusChanged = (d.active_id ?? null) !== (lastActiveId ?? null)
+              || (d.latest_selesai ?? null) !== (lastSelesaiId ?? null);
+            const votesChanged = isDashboardOrAktif && Number(d.active_votes ?? 0) !== Number(lastActiveVotes ?? 0);
+            if (statusChanged || votesChanged) {
+              window.dispatchEvent(new CustomEvent('vonic-admin-notif-updated'));
+              if (!document.querySelector('[role="dialog"]:not([style*="display: none"])')) {
+                window.location.reload();
+              } else {
+                lastActiveId = d.active_id ?? null;
+                lastActiveVotes = Number(d.active_votes ?? 0);
+                lastSelesaiId = d.latest_selesai ?? null;
+              }
             }
           } catch (e) {}
         };

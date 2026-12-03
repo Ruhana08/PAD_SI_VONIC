@@ -129,11 +129,19 @@
                unreadCount: 0,
                init() {
                  this.fetchNotifications();
+                 window.addEventListener('vonic-user-notif-updated', () => this.fetchNotifications());
+                 window.addEventListener('turbo:load', () => this.fetchNotifications());
+                 document.addEventListener('visibilitychange', () => {
+                   if (!document.hidden) this.fetchNotifications();
+                 });
+                 setInterval(() => {
+                   if (!document.hidden) this.fetchNotifications();
+                 }, 10000);
                },
                async fetchNotifications() {
                  const token = localStorage.getItem('vonic_token');
                  if (!token) return;
-                 this.loadingNotif = true;
+                 if (this.notifications.length === 0) this.loadingNotif = true;
                  try {
                    const res = await fetch('/api/notifikasi?limit=5', {
                      headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + token }

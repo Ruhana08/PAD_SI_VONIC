@@ -144,4 +144,27 @@ class PeriodePolling extends Model
     {
         return in_array($this->status_tampil, ['Draft', 'Selesai'], true);
     }
+
+    /**
+     * Ambil polling aktif untuk tampilan Admin (prioritaskan yang sedang berjalan,
+     * lalu yang sudah dimulai namun menunggu pengumuman hasil; abaikan yang masih Terjadwal).
+     */
+    public static function getAktifUntukAdmin(array $with = []): ?self
+    {
+        $query = self::query();
+        if (! empty($with)) {
+            $query->with($with);
+        }
+
+        $candidates = $query->where('status', 'aktif')
+            ->orderByDesc('id_periode')
+            ->get();
+
+        $running = $candidates->first(fn (self $p) => $p->isStarted() && ! $p->hasEnded());
+        if ($running) {
+            return $running;
+        }
+
+        return $candidates->first(fn (self $p) => $p->isStarted());
+    }
 }
