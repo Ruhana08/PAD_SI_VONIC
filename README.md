@@ -1,58 +1,122 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Vonic — Sistem E-Voting Piknik DTEDI SV UGM
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Vonic** adalah aplikasi web e-voting untuk memfasilitasi pemilihan kegiatan wisata bersama (pembagian kelompok peserta, destinasi paket wisata, desain kaos, dan ukuran kaos) bagi sivitas akademika **Departemen Teknik Elektro dan Informatika (DTEDI) Sekolah Vokasi UGM**.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fitur Utama
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### Portal Sivitas / Pemilih
+- **Login Google SSO UGM:** Autentikasi khusus akun `@mail.ugm.ac.id` yang terdaftar pada daftar Akun Pengguna.
+- **Beranda (`/home`):** Menampilkan polling aktif dengan hitung mundur waktu (*countdown*), status partisipasi, FAQ panduan voting, serta riwayat hasil polling yang dibuka untuk publik.
+- **Alur Voting 4 Tahap (`/voting`):**
+  1. Pemilihan pengaturan kelompok peserta.
+  2. Pemilihan paket destinasi wisata lengkap dengan galeri foto serta filter daerah, kategori, jarak, dan durasi.
+  3. Pemilihan desain kaos, panduan *size chart*, dan jumlah per ukuran kaos.
+  4. Peninjauan ulang pilihan sebelum konfirmasi pengiriman suara.
+- **Riwayat & Profil (`/riwayat`, `/profile`):** Melihat daftar hasil polling yang dipublikasikan serta riwayat pilihan pribadi.
+- **Notifikasi (`/notifikasi`):** Pemberitahuan saat polling baru dibuka, konfirmasi suara tersimpan, dan pengumuman hasil resmi.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Panel Admin & Master Admin
+- **Dashboard (`/admin/dashboard`):** Ringkasan tingkat partisipasi, suara masuk, pemilih yang belum memilih, hasil sementara tiap kategori, dan aktivitas terbaru.
+- **Pembuatan & Penjadwalan Polling (`/admin/polling/create`):** Dukungan status `Draft`, `Terjadwal`, `Aktif`, dan `Selesai`, termasuk upload galeri foto wisata/kaos dan konfigurasi *size chart*.
+- **Monitoring Polling Aktif (`/admin/polling/aktif`):** Rekapitulasi suara Dosen vs Tendik, tabel aktivitas pemilih, pengumuman pemenang resmi, serta export data ukuran kaos ke CSV (`/admin/polling/aktif/export-kaos`).
+- **Arsip & Kontrol Akses (`/admin/polling/arsip`):** Pengelolaan status polling dan pengaturan akses `Publik` / `Private` agar hasil polling tampil atau disembunyikan di beranda user.
+- **Manajemen Akun & Log Aktivitas (`/admin/akun`, `/admin/kelola-admin`):** CRUD akun pemilih beserta import CSV, serta pengelolaan akun Admin dan log aktivitas (khusus `master_admin`).
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Teknologi yang Digunakan
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **Backend:** PHP `>= 8.4.1`, Laravel `13`, Laravel Sanctum `^4.0`, Laravel Socialite `^5.33`, Maatwebsite Excel `3.1.70`
+- **Frontend:** Blade Templates, Tailwind CSS `^4.0`, Vite `^8.4`, Alpine.js, Hotwired Turbo, Flatpickr
+- **Database:** MySQL / MariaDB (mendukung juga SQLite untuk pengujian lokal)
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+---
 
-## Agentic Development
+## Instalasi & Menjalankan Secara Lokal
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 1. Prasyarat
+- PHP `>= 8.4.1` (beserta ekstensi standar Laravel seperti `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `gd`/`zip`)
+- Composer & Node.js + npm
+- MySQL / MariaDB (misalnya via Laragon)
 
+### 2. Clone & Install Dependensi
 ```bash
-composer require laravel/boost --dev
+git clone https://github.com/Ruhana08/PAD_SI_VONIC.git
+cd PAD_SI_VONIC
 
-php artisan boost:install
+composer install
+npm install
+npm run build
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### 3. Konfigurasi Environment (`.env`)
+Salin `.env.example` menjadi `.env`, lalu generate application key dan symlink storage:
+```bash
+cp .env.example .env
+php artisan key:generate
+php artisan storage:link
+```
 
-## Contributing
+Sesuaikan variabel penting di `.env`:
+- **Aplikasi & Timezone:**
+  - `APP_URL` (contoh: `http://127.0.0.1:8000` atau domain produksi)
+  - `APP_TIMEZONE=Asia/Jakarta`
+- **Database MySQL:**
+  - `DB_CONNECTION=mysql`
+  - `DB_HOST=127.0.0.1`
+  - `DB_PORT=3306`
+  - `DB_DATABASE=...`
+  - `DB_USERNAME=...`
+  - `DB_PASSWORD=...`
+- **Google OAuth (Login Sivitas):**
+  - `GOOGLE_CLIENT_ID=...`
+  - `GOOGLE_CLIENT_SECRET=...`
+  - `GOOGLE_REDIRECT_URI=${APP_URL}/auth/google/callback`
+  *(Pastikan URL callback tersebut juga didaftarkan pada Authorized Redirect URIs di Google Cloud Console.)*
+- **SMTP Mail (Reset Kata Sandi Admin):**
+  - `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`
+- **Seeder Master Admin:**
+  - `MASTER_ADMIN_NAME="Master Admin Vonic"`
+  - `MASTER_ADMIN_EMAIL=...` *(wajib domain `@mail.ugm.ac.id`)*
+  - `MASTER_ADMIN_PASSWORD=...`
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 4. Setup Database
+- **Opsi A — Database baru (Migration & Seeder):**
+  ```bash
+  php artisan migrate --seed
+  ```
+  `DatabaseSeeder` menjalankan `MasterAdminSeeder` untuk menyiapkan akun `master_admin` berdasarkan variabel `MASTER_ADMIN_*` di `.env`.
+- **Opsi B — Memindahkan data dari dump `.sql`:**
+  Import file `.sql` ke database MySQL tujuan terlebih dahulu. Jika memakai data beserta gambar upload, salin isi folder `storage/app/public/` ke server tujuan dan pastikan `php artisan storage:link` sudah dijalankan.
 
-## Code of Conduct
+### 5. Jalankan Aplikasi
+```bash
+php artisan serve
+```
+Untuk pengembangan frontend dengan *hot-reload*:
+```bash
+npm run dev
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- **Halaman User / Login Sivitas:** `/` atau `/user-login`
+- **Halaman Login Admin:** `/admin/login`
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Penjadwalan Tugas (Scheduler)
 
-## License
+Aplikasi memiliki command `notif:polling-reminder` yang dijadwalkan setiap hari pukul `07:00` di `routes/console.php` untuk mengirim pengingat H-1 sebelum polling berakhir dan menutup polling yang melewati batas tanggal selesai.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Untuk mengaktifkannya di server produksi, jalankan cron berikut setiap menit:
+```bash
+* * * * * cd /path/ke/project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+---
+
+## Catatan Keamanan
+
+- Jangan pernah melakukan commit file `.env`, file `.env.*` cadangan (selain `.env.example`), dump database (`*.sql`, `*.sqlite`, `*.db`), maupun file kunci/sertifikat (`*.key`, `*.pem`) ke repository Git.
+- Selalu jalankan `php artisan key:generate` dengan key baru pada setiap environment/server deploy.
