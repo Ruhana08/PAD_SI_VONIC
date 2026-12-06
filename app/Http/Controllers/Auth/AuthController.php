@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -53,6 +54,20 @@ class AuthController extends Controller
 
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+
+        $waktuLogin = now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB';
+        Notifikasi::kirim(
+            $user->id_user,
+            'Login Admin Berhasil',
+            'Anda masuk ke Panel Admin pada ' . $waktuLogin . '.',
+            '/admin/dashboard'
+        );
+        Notifikasi::kirimKeSemuaAdmin(
+            'Admin Login',
+            $user->nama . ' (' . $user->email . ') baru saja masuk ke Panel Admin pada ' . $waktuLogin . '.',
+            '/admin/dashboard',
+            $user->id_user
+        );
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([

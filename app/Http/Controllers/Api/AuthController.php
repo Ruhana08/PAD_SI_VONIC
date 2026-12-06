@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -63,6 +64,12 @@ class AuthController extends Controller
         }
 
         $token = $user->createToken('vonic-api')->plainTextToken;
+
+        Notifikasi::kirimKeSemuaAdmin(
+            'Sivitas Login',
+            $user->nama . ' (' . $user->email . ') baru saja masuk ke portal Vonic pada ' . now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB.',
+            '/admin/akun'
+        );
 
         return response()->json([
             'success' => true,

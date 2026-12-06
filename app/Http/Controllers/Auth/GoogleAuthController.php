@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
@@ -60,6 +61,13 @@ class GoogleAuthController extends Controller
 
         // Buat Sanctum token
         $token = $user->createToken('vonic-user')->plainTextToken;
+
+        // Kirim notifikasi ke semua admin saat sivitas login
+        Notifikasi::kirimKeSemuaAdmin(
+            'Sivitas Login',
+            $user->nama . ' (' . $user->email . ') baru saja masuk ke portal Vonic pada ' . now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB.',
+            '/admin/akun'
+        );
 
         // Kirim token + data user ke frontend via hidden page (localStorage hanya bisa diset via JS)
         $userData = json_encode([

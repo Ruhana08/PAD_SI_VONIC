@@ -48,4 +48,19 @@ class Notifikasi extends Model
             'is_read' => false,
         ]);
     }
+
+    /**
+     * Kirim notifikasi ke seluruh admin dan master_admin (opsional mengecualikan ID user tertentu).
+     */
+    public static function kirimKeSemuaAdmin(string $judul, string $pesan, ?string $link = null, ?int $excludeUserId = null): void
+    {
+        $query = User::whereIn('role', ['admin', 'master_admin']);
+        if ($excludeUserId !== null) {
+            $query->where('id_user', '!=', $excludeUserId);
+        }
+
+        foreach ($query->get(['id_user']) as $admin) {
+            self::kirim($admin->id_user, $judul, $pesan, $link);
+        }
+    }
 }
