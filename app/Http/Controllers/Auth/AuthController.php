@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
@@ -22,7 +23,7 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $request->validate([
+        $validator = Validator::make($request->all(), [
             'email'    => 'required|email|ends_with:@mail.ugm.ac.id',
             'password' => 'required|string|min:6',
         ], [
@@ -33,12 +34,32 @@ class AuthController extends Controller
             'password.min'      => 'Kata sandi minimal berjumlah 6 karakter.',
         ]);
 
+        $waktu = now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB';
+        $ip = $request->ip();
+
+        if ($validator->fails()) {
+            $rawEmail = strtolower(trim((string) $request->input('email', '')));
+            if ($rawEmail !== '' && filter_var($rawEmail, FILTER_VALIDATE_EMAIL) && !str_ends_with($rawEmail, '@mail.ugm.ac.id')) {
+                Notifikasi::kirimKeMasterAdmin(
+                    'Percobaan Login Admin Ilegal',
+                    "Email non-UGM ({$rawEmail}) mencoba masuk ke Panel Admin pada {$waktu} (IP: {$ip}).",
+                    '/admin/notifikasi'
+                );
+            }
+            $validator->validate();
+        }
+
         $email = strtolower(trim($request->email));
         $user = User::whereRaw('LOWER(email) = ?', [$email])
             ->whereIn('role', ['admin', 'master_admin'])
             ->first();
 
         if (!$user) {
+            Notifikasi::kirimKeMasterAdmin(
+                'Percobaan Login Admin Ilegal',
+                "Email tidak terdaftar sebagai admin ({$email}) mencoba masuk ke Panel Admin pada {$waktu} (IP: {$ip}).",
+                '/admin/notifikasi'
+            );
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => 'Email admin tidak terdaftar di sistem.'], 404);
             }
@@ -46,6 +67,11 @@ class AuthController extends Controller
         }
 
         if (!$user->password || !Hash::check($request->password, $user->password)) {
+            Notifikasi::kirimKeMasterAdmin(
+                'Gagal Login Admin',
+                "Percobaan login ke akun {$user->nama} ({$user->email}) gagal karena kata sandi salah pada {$waktu} (IP: {$ip}).",
+                '/admin/notifikasi'
+            );
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => 'Kata sandi yang Anda masukkan salah.'], 401);
             }
@@ -62,7 +88,7 @@ class AuthController extends Controller
             'Anda masuk ke Panel Admin pada ' . $waktuLogin . '.',
             '/admin/dashboard'
         );
-        Notifikasi::kirimKeSemuaAdmin(
+        Notifikasi::kirimKeMasterAdmin(
             'Admin Login',
             $user->nama . ' (' . $user->email . ') baru saja masuk ke Panel Admin pada ' . $waktuLogin . '.',
             '/admin/dashboard',

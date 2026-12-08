@@ -5,9 +5,11 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\PollingController;
 use App\Http\Controllers\Api\NotifikasiController;
 
+Route::post('/login', [AuthController::class, 'loginUser']);
+
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth:sanctum');
-
+    
 // Route publik
 Route::get('/polling', [PollingController::class, 'index']);
 Route::get('/polling/{id}/pilihan', [PollingController::class, 'pilihan']);

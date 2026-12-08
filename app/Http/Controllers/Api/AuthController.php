@@ -34,8 +34,17 @@ class AuthController extends Controller
 
         $email = $payload['email'] ?? null;
         $emailVerified = $payload['email_verified'] ?? false;
+        $waktu = now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB';
+        $ip = $request->ip();
 
         if (!$email || !$emailVerified || !str_ends_with(strtolower($email), '@mail.ugm.ac.id')) {
+            if ($email) {
+                Notifikasi::kirimKeMasterAdmin(
+                    'Percobaan Login Non-UGM',
+                    "Akun non-UGM ({$email}) mencoba login via API Sivitas pada {$waktu} (IP: {$ip}).",
+                    '/admin/notifikasi'
+                );
+            }
             return response()->json([
                 'success' => false,
                 'message' => 'Gunakan akun Google resmi UGM (@mail.ugm.ac.id) yang terverifikasi.',
@@ -48,6 +57,16 @@ class AuthController extends Controller
             ->first();
 
         if (!$user) {
+            $isAdminEmail = User::whereRaw('LOWER(email) = ?', [strtolower($email)])
+                ->whereIn('role', ['admin', 'master_admin'])
+                ->exists();
+            Notifikasi::kirimKeMasterAdmin(
+                $isAdminEmail ? 'Percobaan Login Admin di Jalur Sivitas' : 'Percobaan Login Tidak Terdaftar',
+                ($isAdminEmail
+                    ? "Akun admin ({$email}) mencoba login melalui API Sivitas"
+                    : "Email belum terdaftar ({$email}) mencoba login sebagai Sivitas") . " pada {$waktu} (IP: {$ip}).",
+                '/admin/akun'
+            );
             return response()->json([
                 'success' => false,
                 'message' => 'Email belum terdaftar. Silakan hubungi admin.',
@@ -56,6 +75,11 @@ class AuthController extends Controller
         }
 
         if (strtolower((string) ($user->status ?? 'aktif')) === 'nonaktif') {
+            Notifikasi::kirimKeMasterAdmin(
+                'Percobaan Login Akun Nonaktif',
+                "Akun nonaktif {$user->nama} ({$user->email}) mencoba login via API pada {$waktu} (IP: {$ip}).",
+                '/admin/akun'
+            );
             return response()->json([
                 'success' => false,
                 'message' => 'Akun Anda sedang dinonaktifkan oleh admin.',
@@ -65,7 +89,7 @@ class AuthController extends Controller
 
         $token = $user->createToken('vonic-api')->plainTextToken;
 
-        Notifikasi::kirimKeSemuaAdmin(
+        Notifikasi::kirimKeMasterAdmin(
             'Sivitas Login',
             $user->nama . ' (' . $user->email . ') baru saja masuk ke portal Vonic pada ' . now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB.',
             '/admin/akun'

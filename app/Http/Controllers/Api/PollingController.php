@@ -130,6 +130,11 @@ class PollingController extends Controller
     {
         $authUser = auth('sanctum')->user() ?? $request->user();
         if ($authUser && strtolower((string) ($authUser->status ?? 'aktif')) === 'nonaktif') {
+            Notifikasi::kirimKeMasterAdmin(
+                'Percobaan Voting Akun Nonaktif',
+                "{$authUser->nama} ({$authUser->email}) dengan status Nonaktif mencoba mengirim suara pada " . now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB.',
+                '/admin/akun'
+            );
             return response()->json([
                 'success' => false,
                 'message' => 'Akun Anda sedang dinonaktifkan sehingga tidak dapat memberikan suara.',

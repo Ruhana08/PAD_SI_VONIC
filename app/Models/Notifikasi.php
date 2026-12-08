@@ -54,7 +54,20 @@ class Notifikasi extends Model
      */
     public static function kirimKeSemuaAdmin(string $judul, string $pesan, ?string $link = null, ?int $excludeUserId = null): void
     {
-        $query = User::whereIn('role', ['admin', 'master_admin']);
+        self::kirimByRoles(['admin', 'master_admin'], $judul, $pesan, $link, $excludeUserId);
+    }
+
+    /**
+     * Kirim notifikasi ke seluruh master_admin (opsional mengecualikan ID user tertentu).
+     */
+    public static function kirimKeMasterAdmin(string $judul, string $pesan, ?string $link = null, ?int $excludeUserId = null): void
+    {
+        self::kirimByRoles(['master_admin'], $judul, $pesan, $link, $excludeUserId);
+    }
+
+    private static function kirimByRoles(array $roles, string $judul, string $pesan, ?string $link = null, ?int $excludeUserId = null): void
+    {
+        $query = User::whereIn('role', $roles);
         if ($excludeUserId !== null) {
             $query->where('id_user', '!=', $excludeUserId);
         }
