@@ -64,7 +64,7 @@ class AkunController extends Controller
         $hasStatusCol = \Illuminate\Support\Facades\Schema::hasColumn('users', 'status');
         if ($hasStatusCol && $request->filled('status')) {
             $st = strtolower(trim((string) $request->status));
-            if (in_array($st, ['aktif', 'nonaktif'], true)) {
+            if (in_array($st, ['aktif', 'nonaktif', 'blokir'], true)) {
                 $query->where('status', $st);
             }
         }
@@ -87,7 +87,7 @@ class AkunController extends Controller
                 'role'     => $u->kategori ?? 'dosen',
                 'unit'     => $u->unit_kerja ?? '—',
                 'phone'    => $u->no_telp ?? '—',
-                'status'   => strtolower((string) ($u->status ?? 'aktif')) === 'nonaktif' ? 'Nonaktif' : 'Aktif',
+                'status' => ucfirst(strtolower((string) ($u->status ?? 'aktif'))),
             ];
         });
 
@@ -218,7 +218,7 @@ class AkunController extends Controller
             'email'  => ['required', 'email', 'ends_with:@mail.ugm.ac.id', 'max:150', Rule::unique('users', 'email')->ignore($user->id_user, 'id_user')],
             'unit'   => ['required', 'string', 'max:100', Rule::in($allowedUnits)],
             'phone'  => ['nullable', 'string', 'regex:/^[0-9]{8,13}$/', Rule::unique('users', 'no_telp')->ignore($user->id_user, 'id_user')],
-            'status' => 'nullable|in:Aktif,Nonaktif,aktif,nonaktif',
+            'status' => 'nullable|in:Aktif,Nonaktif,Blokir,aktif,nonaktif,blokir',
         ], [
             'unit.in'         => 'Unit kerja yang dipilih tidak sesuai dengan kategori pekerjaan.',
             'name.required'   => 'Nama lengkap sivitas wajib diisi.',
@@ -233,8 +233,9 @@ class AkunController extends Controller
         ]);
 
         $kategori = $request->filled('role') ? $request->role : ($user->kategori ?? 'dosen');
-        $newStatus = $request->filled('status')
-            ? (strtolower(trim((string) $request->status)) === 'nonaktif' ? 'nonaktif' : 'aktif')
+        $statusInput = strtolower(trim((string) $request->status));
+        $newStatus = in_array($statusInput, ['aktif', 'nonaktif', 'blokir'], true)
+            ? $statusInput
             : ($user->status ?? 'aktif');
 
         $updatePayload = [
@@ -260,10 +261,10 @@ class AkunController extends Controller
 
         try {
             $user->update($updatePayload);
-
-            if ($newStatus === 'nonaktif') {
+            if (in_array($newStatus, ['nonaktif', 'blokir'], true)) {
                 $user->tokens()->delete();
             }
+            
         } finally {
             if ($phoneLock) {
                 $phoneLock->release();

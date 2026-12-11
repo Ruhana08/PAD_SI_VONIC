@@ -15,7 +15,9 @@ class AuthController extends Controller
 {
     public function showLogin()
     {
-        if (Auth::check() && Auth::user()->isAdmin()) {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+        if ($user && $user->isAdmin()) {
             return redirect()->route('admin.dashboard');
         }
         return view('auth.login');
@@ -78,6 +80,16 @@ class AuthController extends Controller
             return back()->withErrors(['password' => 'Kata sandi yang Anda masukkan salah.'])->withInput();
         }
 
+        if (! $user->isAktif()) {
+            $msg = $user->status === 'blokir'
+                ? 'Akun Anda diblokir. Hubungi Master Admin.'
+                : 'Akun Anda dinonaktifkan. Hubungi Master Admin.';
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 403);
+            }
+            return back()->withErrors(['email' => $msg])->withInput();
+        }
+
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
@@ -109,7 +121,9 @@ class AuthController extends Controller
 
     public function showForgotPassword()
     {
-        if (Auth::check() && Auth::user()->isAdmin()) {
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+        if ($user && $user->isAdmin()) {
             return redirect()->route('admin.dashboard');
         }
         return view('auth.forgot-password');
@@ -190,11 +204,14 @@ class AuthController extends Controller
                 'email'                 => $user->email,
                 'password'              => $request->password,
                 'password_confirmation' => $request->password_confirmation,
+                'password' => User::passwordRules(),
+                'password.regex' => User::PASSWORD_MESSAGE,
                 'token'                 => $request->token,
             ],
             function (User $user, string $password) {
                 $user->forceFill([
                     'password' => Hash::make($password),
+                    'must_change_password' => false,
                 ])->save();
             }
         );
@@ -209,7 +226,7 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $isAdmin = Auth::check() && Auth::user()->isAdmin();
+        $isAdmin = $request->user()?->isAdmin() ?? false;
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

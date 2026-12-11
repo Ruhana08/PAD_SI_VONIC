@@ -50,7 +50,7 @@ class KelolaAdminController extends Controller
         $request->validate([
             'nama'     => 'required|string|max:150',
             'email'    => 'required|email|ends_with:@mail.ugm.ac.id|unique:users,email|max:150',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => User::passwordRules(),
         ], [
             'nama.required'      => 'Nama lengkap admin wajib diisi.',
             'email.required'     => 'Email institusi wajib diisi.',
@@ -58,7 +58,7 @@ class KelolaAdminController extends Controller
             'email.ends_with'    => 'Email admin wajib menggunakan domain @mail.ugm.ac.id.',
             'email.unique'       => 'Email tersebut sudah terdaftar di sistem.',
             'password.required'  => 'Kata sandi wajib diisi.',
-            'password.min'       => 'Kata sandi minimal 8 karakter.',
+            'password.regex'     => User::PASSWORD_MESSAGE,
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
@@ -69,6 +69,7 @@ class KelolaAdminController extends Controller
             'role'       => 'admin',
             'unit_kerja' => 'DTEDI SV UGM',
             'pekerjaan'  => 'Administrator',
+            'must_change_password' => true,
         ]);
 
         \App\Services\AdminActivityLogger::log(
@@ -86,22 +87,17 @@ class KelolaAdminController extends Controller
 
         $request->validate([
             'nama'     => 'required|string|max:150',
-            'email'    => "required|email|ends_with:@mail.ugm.ac.id|unique:users,email,{$admin->id_user},id_user|max:150",
-            'password' => 'nullable|string|min:8|confirmed',
+            'password' => User::passwordRules(false),
         ], [
             'nama.required'      => 'Nama lengkap admin wajib diisi.',
-            'email.required'     => 'Email institusi wajib diisi.',
-            'email.email'        => 'Format email tidak valid.',
-            'email.ends_with'    => 'Email admin wajib menggunakan domain @mail.ugm.ac.id.',
-            'email.unique'       => 'Email tersebut sudah digunakan oleh akun lain.',
-            'password.min'       => 'Kata sandi baru minimal 8 karakter.',
-            'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
+            'password.regex'     => User::PASSWORD_MESSAGE,
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
         $admin->nama = trim($request->nama);
-        $admin->email = strtolower(trim($request->email));
         if ($request->filled('password')) {
             $admin->password = Hash::make($request->password);
+            $admin->must_change_password = $admin->id_user !== Auth::id();
         }
         $admin->save();
 

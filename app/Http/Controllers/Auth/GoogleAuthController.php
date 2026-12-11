@@ -17,7 +17,10 @@ class GoogleAuthController extends Controller
      */
     public function redirect()
     {
-        return Socialite::driver('google')
+        /** @var \Laravel\Socialite\Two\AbstractProvider $driver */
+        $driver = Socialite::driver('google');
+
+        return $driver
             ->scopes(['openid', 'profile', 'email'])
             ->with(['hd' => 'mail.ugm.ac.id']) // hosted domain hint — tampilkan akun UGM dulu
             ->redirect();
@@ -35,12 +38,14 @@ class GoogleAuthController extends Controller
         }
 
         try {
-            $googleUser = Socialite::driver('google')->stateless()->user();
-        } catch (\Exception $e) {
-            Log::error('Google OAuth callback error: ' . $e->getMessage());
-            return redirect()->route('user.login')
-                ->with('error', 'Login dengan Google gagal. Silakan coba lagi.');
-        }
+            /** @var \Laravel\Socialite\Two\AbstractProvider $driver */
+            $driver = Socialite::driver('google');
+            $googleUser = $driver->stateless()->user();        
+            } catch (\Exception $e) {
+                Log::error('Google OAuth callback error: ' . $e->getMessage());
+                return redirect()->route('user.login')
+                    ->with('error', 'Login dengan Google gagal. Silakan coba lagi.');
+            }
 
         $email = strtolower(trim($googleUser->getEmail()));
         $waktu = now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB';
@@ -77,14 +82,16 @@ class GoogleAuthController extends Controller
                 ->with('error', 'Email Anda belum terdaftar di daftar Akun Pengguna DTEDI UGM. Silakan hubungi Admin.');
         }
 
-        if (strtolower((string) ($user->status ?? 'aktif')) === 'nonaktif') {
+        if (! $user->isAktif()) {
+            $blokir = strtolower((string) $user->status) === 'blokir';
             Notifikasi::kirimKeMasterAdmin(
-                'Percobaan Login Akun Nonaktif',
-                "Akun nonaktif {$user->nama} ({$user->email}) mencoba login pada {$waktu} (IP: {$ip}).",
+                $blokir ? 'Percobaan Login Akun Terblokir' : 'Percobaan Login Akun Nonaktif',
+                "Akun {$user->nama} ({$user->email}) mencoba login pada {$waktu} (IP: {$ip}).",
                 '/admin/akun'
             );
-            return redirect()->route('user.login')
-                ->with('error', 'Akun Anda sedang dinonaktifkan oleh Admin. Silakan hubungi Admin DTEDI UGM.');
+            return redirect()->route('user.login')->with('error', $blokir
+                ? 'Akun Anda diblokir. Silakan hubungi Admin DTEDI UGM.'
+                : 'Akun Anda sedang dinonaktifkan oleh Admin. Silakan hubungi Admin DTEDI UGM.');
         }
 
         // Buat sesi web & Sanctum token

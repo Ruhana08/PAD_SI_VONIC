@@ -380,7 +380,7 @@ function akunPage(existingEmails = [], existingPhones = []) {
       <x-dropdown-select name="status"
                          :value="request('status')"
                          placeholder="Semua Status"
-                         :options="['' => 'Semua Status', 'Aktif' => 'Aktif', 'Nonaktif' => 'Nonaktif']"
+                         :options="['' => 'Semua Status', 'Aktif' => 'Aktif', 'Nonaktif' => 'Nonaktif', 'Blokir' => 'Blokir']"
                          variant="default"
                          class="min-w-[140px]" />
 
@@ -466,14 +466,13 @@ function akunPage(existingEmails = [], existingPhones = []) {
 
               {{-- Status Pill --}}
               <td class="border-b border-gray-100 py-3.5 px-3 text-left">
-                @if ($a['status'] === 'Aktif')
-                  <span class="inline-flex h-7 w-20 items-center justify-center rounded-full bg-success-soft text-xs font-semibold text-success">
-                    Aktif
-                  </span>
+                @php $st = strtolower($a['status']); @endphp
+                @if ($st === 'aktif')
+                  <span class="inline-flex h-7 w-20 items-center justify-center rounded-full bg-success-soft text-xs font-semibold text-success">Aktif</span>
+                @elseif ($st === 'blokir')
+                  <span class="inline-flex h-7 w-20 items-center justify-center rounded-full bg-danger-soft text-xs font-semibold text-danger">Blokir</span>
                 @else
-                  <span class="inline-flex h-7 w-20 items-center justify-center rounded-full bg-danger-soft text-xs font-semibold text-danger">
-                    Nonaktif
-                  </span>
+                  <span class="inline-flex h-7 w-20 items-center justify-center rounded-full bg-danger-soft text-xs font-semibold text-danger">Nonaktif</span>
                 @endif
               </td>
 
@@ -892,7 +891,7 @@ function akunPage(existingEmails = [], existingPhones = []) {
           <input type="hidden" name="status" :value="editData.status">
           <button type="button" @click="openEditStatus = !openEditStatus"
                   class="{{ $field }} flex items-center justify-between text-left cursor-pointer">
-            <span x-text="editData.status === 'Nonaktif' ? 'Nonaktif (Ditangguhkan)' : 'Aktif (Dapat Memilih)'"></span>
+            <span x-text="{ 'Aktif': 'Aktif (Dapat Memilih)', 'Nonaktif': 'Nonaktif (Ditangguhkan)', 'Blokir': 'Blokir (Ditangguhkan)' }[editData.status] ?? 'Aktif (Dapat Memilih)'"></span>
             <x-solar-alt-arrow-down-linear class="h-3.5 w-3.5 shrink-0 text-grey-2 transition-transform duration-200"
                                            ::class="openEditStatus ? 'rotate-180 text-primary-1' : ''" />
           </button>
@@ -907,6 +906,11 @@ function akunPage(existingEmails = [], existingPhones = []) {
                     :class="editData.status === 'Nonaktif' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
                     class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
               Nonaktif (Ditangguhkan)
+            </button>
+            <button type="button" @click="editData.status = 'Blokir'; openEditStatus = false"
+                    :class="editData.status === 'Blokir' ? 'bg-primary-3/50 text-primary-1 font-semibold' : 'text-black hover:bg-gray-50'"
+                    class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer">
+              Blokir (Ditangguhkan)
             </button>
           </div>
         </div>

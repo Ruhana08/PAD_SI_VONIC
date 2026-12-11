@@ -12,6 +12,9 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    public const PASSWORD_REGEX   = '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/';
+    public const PASSWORD_MESSAGE = 'Kata sandi minimal 8 karakter dan harus mengandung huruf besar, huruf kecil, angka, dan karakter spesial.';
+
     protected $table = 'users';
 
     protected $primaryKey = 'id_user';
@@ -30,6 +33,7 @@ class User extends Authenticatable
         'kategori',
         'role',
         'status',
+        'must_chanbge_password'
     ];
 
     protected $hidden = [
@@ -65,9 +69,14 @@ class User extends Authenticatable
         return in_array($this->role, ['admin', 'master_admin'], true);
     }
 
-    public function isMasterAdmin(): bool
+        public function isMasterAdmin(): bool
     {
         return $this->role === 'master_admin';
+    }
+
+    public function isAktif(): bool
+    {
+        return strtolower((string) ($this->status ?? 'aktif')) === 'aktif';
     }
 
     public function periodePolling()
@@ -78,5 +87,10 @@ class User extends Authenticatable
     public function notifikasi()
     {
         return $this->hasMany(Notifikasi::class, 'id_user', 'id_user');
+    }
+
+    public static function passwordRules(bool $required = true): array
+    {
+        return [$required ? 'required' : 'nullable', 'string', 'confirmed', 'regex:' . self::PASSWORD_REGEX];
     }
 }

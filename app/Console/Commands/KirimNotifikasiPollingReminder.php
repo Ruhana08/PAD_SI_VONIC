@@ -21,16 +21,15 @@ class KirimNotifikasiPollingReminder extends Command
 
     public function handle(): int
     {
-        $besok   = now()->addDay()->toDateString();
-        $hariIni = now()->toDateString();
+        $besok   = now('Asia/Jakarta')->addDay()->toDateString();
+        $hariIni = now('Asia/Jakarta')->toDateString();
 
-        // ── 1. H-1 sebelum polling berakhir ──────────────────────────────────
         $pollingBesokSelesai = PeriodePolling::where('status', 'aktif')
-            ->where('tanggal_selesai', $besok)
+            ->whereDate('tanggal_selesai', $besok)
             ->get();
 
         foreach ($pollingBesokSelesai as $periode) {
-            $users = User::where('role', 'user')->get();
+            $users = User::where('role', 'user')->where('status', 'aktif')->get();
             foreach ($users as $user) {
                 Notifikasi::kirim(
                     $user->id_user,
@@ -44,8 +43,8 @@ class KirimNotifikasiPollingReminder extends Command
 
         // ── 2. Polling yang selesai hari ini → ubah status & notif hasil ─────
         $pollingSelesaiHariIni = PeriodePolling::where('status', 'aktif')
-            ->where('tanggal_selesai', '<', $hariIni)
-            ->get();
+            ->get()
+            ->filter(fn ($p) => $p->hasEnded());
 
         foreach ($pollingSelesaiHariIni as $periode) {
             // Ubah status menjadi selesai otomatis

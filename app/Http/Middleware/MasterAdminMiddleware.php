@@ -12,17 +12,19 @@ class MasterAdminMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!Auth::check() || !Auth::user()->isMasterAdmin()) {
-            if (Auth::check()) {
-                $u = Auth::user();
+        /** @var \App\Models\User|null $user */
+        $user = $request->user();
+
+        if (! $user || ! $user->isMasterAdmin()) {
+            if ($user) {
                 Notifikasi::kirimKeMasterAdmin(
                     'Akses Master Admin Ditolak',
-                    "{$u->nama} ({$u->email}) mencoba mengakses menu khusus Master Admin (/" . $request->path() . ') pada ' . now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB.',
+                    "{$user->nama} ({$user->email}) mencoba mengakses menu khusus Master Admin (/" . $request->path() . ') pada ' . now('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB.',
                     '/admin/kelola-admin'
                 );
             }
             return redirect()->route('admin.dashboard')
-                ->with('error', 'Akses ditolak. Halaman ini khusus Master Admin.');
+                ->with('warning', 'Menu Kelola Admin hanya dapat diakses oleh Master Admin.');
         }
 
         return $next($request);

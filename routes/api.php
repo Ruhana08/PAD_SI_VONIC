@@ -17,7 +17,7 @@ Route::get('/polling/{id}/hasil', [PollingController::class, 'hasil']);
 Route::get('/polling/{id}', [PollingController::class, 'show']);
 
 // Route yang membutuhkan autentikasi
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureUserAktif::class])->group(function () {
 
     // User
     Route::post('/polling/{id}/vote', [PollingController::class, 'vote']);

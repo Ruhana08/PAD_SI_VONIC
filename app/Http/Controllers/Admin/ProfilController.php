@@ -71,6 +71,10 @@ class ProfilController extends Controller
 
     public function updateProfile(Request $request)
     {
+        /** @var \App\Models\User|null $adminUser */
+        $adminUser = Auth::user();
+        abort_unless($adminUser, 403);
+
         $request->validate([
             'nama'  => 'required|string|max:150',
             'email' => 'required|email|max:150',
@@ -86,14 +90,18 @@ class ProfilController extends Controller
             $adminUser->email = $request->email;
             if ($request->filled('password')) {
                 $request->validate([
-                    'password' => ['min:8', 'regex:/[A-Z]/', 'regex:/[a-z]/', 'regex:/[0-9]/', 'regex:/[^A-Za-z0-9]/', 'confirmed'],
+                    'current_password' => ['required', 'current_password'],
+                    'password'         => User::passwordRules(),
                 ], [
-                    'password.min'       => 'Password minimal 8 karakter.',
-                    'password.regex'     => 'Password harus mengandung huruf besar, huruf kecil, angka, dan karakter spesial.',
-                    'password.confirmed' => 'Konfirmasi password tidak cocok.',
+                    'current_password.required'         => 'Kata sandi saat ini wajib diisi.',
+                    'current_password.current_password' => 'Kata sandi saat ini salah.',
+                    'password.regex'                    => User::PASSWORD_MESSAGE,
+                    'password.confirmed'                => 'Konfirmasi kata sandi tidak cocok.',
                 ]);
                 $adminUser->password = Hash::make($request->password);
+                $adminUser->must_change_password = false;
             }
+            
             if ($request->input('remove_foto') === '1') {
                 $adminUser->foto = null;
             } elseif ($request->filled('foto_base64') && preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,/', $request->foto_base64, $matches)) {
@@ -122,7 +130,9 @@ class ProfilController extends Controller
 
     public function storeAdmin(Request $request)
     {
-        if (!Auth::user()?->isMasterAdmin()) {
+        /** @var \App\Models\User|null $authUser */
+        $authUser = Auth::user();
+        if (! $authUser?->isMasterAdmin()) {
             return redirect()->route('admin.profil')
                 ->with('error', 'Hanya Master Admin yang dapat menambahkan akun admin baru.');
         }
@@ -131,7 +141,7 @@ class ProfilController extends Controller
             'nama'                  => 'required|string|max:150',
             'email'                 => 'required|email|ends_with:@mail.ugm.ac.id|unique:users,email|max:150',
             'unit_kerja'            => 'nullable|string|max:100',
-            'no_telp'               => 'nullable|string|max:30',
+            'no_telp'               => 'nullable|string|max:13',
             'password'              => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'nama.required'      => 'Nama lengkap admin baru wajib diisi.',
@@ -160,10 +170,12 @@ class ProfilController extends Controller
 
     public function destroyLog($id)
     {
-        if (! Auth::user()?->isMasterAdmin()) {
+        /** @var \App\Models\User|null $authUser */
+        $authUser = Auth::user();
+        if (! $authUser?->isMasterAdmin()) {
             abort(403, 'Hanya Master Admin yang dapat menghapus log aktivitas.');
         }
-
+        
         if (\Illuminate\Support\Facades\Schema::hasTable('admin_activity_logs')) {
             \App\Models\AdminActivityLog::where('id_log', $id)->delete();
         }
